@@ -49,7 +49,7 @@ export async function maakKookboek(recepten, { titel, ondertitel, fotos, notitie
   const el = document.getElementById('afdruk');
   el.innerHTML = `
     <section class="ab-voorkant">
-      <h1>${esc(titel || 'Recepten')}</h1>
+      <h1>${esc(titel || 'Kookboek')}</h1>
       ${ondertitel ? `<p class="ab-ondertitel">${esc(ondertitel)}</p>` : ''}
       <p class="ab-datum">${recepten.length} recepten · ${new Date().toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' })}</p>
     </section>
@@ -59,8 +59,8 @@ export async function maakKookboek(recepten, { titel, ondertitel, fotos, notitie
     </section>
     ${[...groepen.values()].flat().map(receptHtml).join('')}`;
   await Promise.all([...el.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
-  document.title = titel || 'Recepten';
+  document.title = titel || 'Kookboek';
   window.print();
-  setTimeout(() => { document.title = 'Recepten'; }, 1000);
+  setTimeout(() => { document.title = 'Renée’s Kookboek'; }, 1000);
 }
 

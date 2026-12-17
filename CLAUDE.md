@@ -1,6 +1,6 @@
-# Receptenapp – afspraken
+# Renée’s Kookboek – afspraken
 
-Eigen receptenapp als PWA op GitHub Pages. Alles in het Nederlands (interface, code-namen, commits).
+Eigen receptenapp **Renée’s Kookboek** als PWA op GitHub Pages. Alleen voor iOS/iPadOS 26 en nieuwer (moderne Safari); geen oude browsers ondersteunen. Alles in het Nederlands (interface, code-namen, commits).
 Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon), geschikt voor een tweede.
 
 ## Opzet
@@ -18,8 +18,9 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
 - `js/gh.js`: GitHub API. Lezen via `git/trees?recursive=1` + blobs op SHA (gecachet). Schrijven via de Git Data API (blobs → tree → commit → ref-update zonder force); bij een gelijktijdige commit (422) wordt de wijziging opnieuw opgebouwd. Recept + foto = één commit.
 - `js/data.js`: recepten en boodschappenlijst, cache in IndexedDB (`js/db.js`) voor offline lezen. Boodschappen-wijzigingen zijn operaties in een wachtrij die op de nieuwste versie opnieuw worden toegepast (werkt ook offline).
 - `js/ingr.js`: ingrediëntregel ↔ `{hoeveelheid, tot, eenheid, naam}` of `{kop}`, omrekenen per persoon, Nederlandse eenheden.
-- `js/indeling.js`: geplakte tekst (iOS Live Tekst) indelen in titel/ingrediënten/stappen. Scherm *Nieuw → Uit foto's*: 1+ foto's kiezen, één als receptfoto, tekst plakken (knop Plak = `navigator.clipboard.readText`).
-- `tools/maak_opdracht.py`: maakt en ondertekent de iOS-opdrachten *Recept herkennen* (foto's → tekst eruit → Apple Intelligence-stap `is.workflow.actions.askllm` → recept als JSON naar klembord) en *Recepttekst* (alleen tekst, voor apparaten zonder Apple Intelligence). Uitvoer staat buiten deze repo (in de werkmap). De app herkent geplakte recept-JSON met `leesReceptJson()` in `js/indeling.js`. Gekozen voor gratis Apple Intelligence, niet voor een betaalde AI-dienst.
+- `js/herken.js`: recept van foto's lezen in de app zelf met Tesseract.js (v7, Nederlands, pas geladen bij gebruik via jsDelivr). Twee rondes: hele pagina, daarna alleen de tekstkolom. Titel = grootste letters bovenin; tekst naast de kolom = beschrijving; de receptfoto is een foto zonder tekst of anders het tekstvrije deel van de pagina (automatisch uitgesneden). Gratis, geen AI-dienst, geen opdrachten (Shortcuts) meer.
+- `js/indeling.js`: herkende tekst indelen in titel, personen, tijd, ingrediënten en stappen.
+- `js/bijsnijden.js`: venster om de receptfoto zelf bij te snijden (kader met hoeken).
 - `js/kookboek.js`: afdrukversie (voorkant, inhoud, één recept per pagina) via `window.print()` + `@media print`.
 - `js/app.js`: schermen en hash-routes (`#/`, `#/r/<id>`, `#/r/<id>/koken`, `#/bewerk/<id|nieuw>`, `#/nieuw`, `#/boodschappen`, `#/meer`, `#/kookboek`, `#/instellen`).
 - `sw.js`: netwerk eerst, bij geen verbinding de bewaarde kopie. **Bij nieuwe of hernoemde bestanden de lijst `BESTANDEN` bijwerken en `CACHE` ophogen.** Verhoog ook `VERSIE` in `js/app.js`.
@@ -42,4 +43,4 @@ Categorieën: Voorgerecht, Hoofdgerecht, Bijgerecht, Soep, Salade, Nagerecht, Ba
 - Lokaal testen zonder echte sleutel: `.claude/launch.json` in de werkmap start `recepten-app` (poort 8080) en `nep-github` (`tools/nep_github.py`, poort 8787). Zet in de browserconsole `localStorage.setItem('recepten.instellingen', JSON.stringify({api:'http://127.0.0.1:8787'}))` en verbind met naam + sleutel `test-token`.
 - Test zelf (iPad liggend, iPhone-formaat, offline) voordat je zegt dat iets klaar is. Ruim mislukte proeven en testbestanden zelf op.
 - Doe zoveel mogelijk zelf; vraag Leon alleen wat echt niet anders kan (zoals een sleutel aanmaken) en loods hem dan stap voor stap.
-- Bekende beperking: ah.nl (Allerhande) blokkeert automatisch ophalen (403) → "Tekst plakken" gebruiken.
+- Bekende beperkingen: ah.nl (Allerhande) blokkeert automatisch ophalen (403) → een schermafbeelding maken en *Van een foto* gebruiken. Handschrift wordt slecht herkend.

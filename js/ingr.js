@@ -55,6 +55,9 @@ export function leesRegel(regel) {
   let t = regel.replace(/^[\s•\-–*·▪︎◦]+/, '').replace(/\s+/g, ' ').trim();
   if (!t) return null;
   if (/:$/.test(t) && t.length < 60) return { kop: t.replace(/:$/, '').trim() };
+  // bekende leesfouten van tekstherkenning: "1ui" → "1 ui", "11 bouillon" (= "1 l") → "1 l bouillon"
+  t = t.replace(/^(\d+(?:[.,]\d+)?)([a-zA-Zé]{2,})/, '$1 $2');
+  t = t.replace(/^(\d+)1\s+(?=(?:groente|kippen|runder|vis)?(?:bouillon|melk|water|wijn|room|bier|sap|fond)\b)/i, '$1 l ');
   const ing = { hoeveelheid: null, tot: null, eenheid: '', naam: t };
   const m = t.match(REGEL);
   let rest = t;

@@ -1,16 +1,16 @@
-/* Receptenapp – rustig, warm, goed leesbaar op iPad (liggend) en iPhone. */
+/* Renée’s Kookboek – warm, rustig, als een echt kookboek. Alleen iOS 26+ / moderne Safari. */
 
 :root {
-  --bg: #f7f3ec;
-  --vlak: #fffdf9;
-  --vlak2: #f0eae0;
-  --tekst: #2a2622;
-  --zacht: #766c61;
-  --lijn: #e4dacb;
-  --accent: #5f7a4a;
+  --bg: #f6f0e4;
+  --vlak: #fffcf6;
+  --vlak2: #efe6d6;
+  --tekst: #2b2520;
+  --zacht: #7a6e60;
+  --lijn: #e3d7c3;
+  --accent: #4f6b3a;
   --accent-tekst: #fff;
-  --accent-zacht: #e5ecdc;
-  --warm: #b8613a;
+  --accent-zacht: #e4ead9;
+  --warm: #b5532f;
   --gevaar: #b3412f;
   --rond: 14px;
   --schaduw: 0 1px 2px rgb(60 40 20 / 6%), 0 4px 16px rgb(60 40 20 / 6%);
@@ -21,15 +21,15 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1c1a18;
-    --vlak: #262320;
-    --vlak2: #2f2b27;
-    --tekst: #efe8dd;
-    --zacht: #a89e92;
-    --lijn: #3b3631;
-    --accent: #9bb57f;
-    --accent-tekst: #1c1a18;
-    --accent-zacht: #34402a;
+    --bg: #1d1a16;
+    --vlak: #27231e;
+    --vlak2: #312c25;
+    --tekst: #f1e9dc;
+    --zacht: #ab9f8f;
+    --lijn: #3d372f;
+    --accent: #a3bb84;
+    --accent-tekst: #1d1a16;
+    --accent-zacht: #333d27;
     --warm: #e08a5f;
     --gevaar: #e2735f;
     --schaduw: 0 1px 2px rgb(0 0 0 / 30%);
@@ -219,15 +219,6 @@ span.chip { cursor: default; padding: 3px 10px; font-size: 14px; }
 
 /* ---------- recept ---------- */
 .recept { max-width: 1180px; margin: 0 auto; }
-.recept-kop { display: grid; gap: 20px; margin-bottom: 24px; }
-.recept-kop .foto.groot { border-radius: var(--rond); aspect-ratio: 4 / 3; max-height: 420px; }
-.recept-info h1 { font-size: 2rem; }
-.meta { color: var(--zacht); margin: 6px 0; }
-.beschrijving { color: var(--zacht); }
-@media (min-width: 760px) {
-  .recept-kop { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; }
-  .recept-kop:not(:has(.foto)) { grid-template-columns: 1fr; }
-}
 .recept-kolommen { display: grid; gap: 28px; }
 @media (min-width: 760px) { .recept-kolommen { grid-template-columns: minmax(260px, 1fr) 2fr; gap: 40px; } }
 .ingredienten { align-self: start; }
@@ -237,19 +228,17 @@ span.chip { cursor: default; padding: 3px 10px; font-size: 14px; }
 .stapper .knop.rond { width: 38px; min-height: 38px; height: 38px; font-size: 20px; }
 
 .ing-lijst { list-style: none; padding: 0; margin: 0; }
-.ing-lijst li { display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--lijn); }
+.ing-lijst li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--lijn); }
+.ing-lijst li:last-child { border-bottom: 0; }
 .ing-lijst li.kop { font-weight: 600; border: 0; padding-top: 16px; font-family: var(--serif); }
-.ing-lijst .hv { min-width: 74px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ing-lijst .hv { min-width: 78px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
 .ing-lijst .hv:empty { min-width: 74px; }
 
 .stappen { list-style: none; padding: 0; margin: 8px 0 0; }
-.stappen li { display: flex; gap: 14px; margin-bottom: 18px; }
+.stappen li { display: flex; gap: 14px; margin-bottom: 22px; }
 .stappen li p { margin: 0; }
-.stappen .nr {
-  flex: none; width: 30px; height: 30px; border-radius: 50%;
-  background: var(--accent-zacht); color: var(--accent);
-  display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; margin-top: -1px;
-}
+.stappen .nr { flex: none; width: 34px; font: 600 1.7rem/1 var(--serif); color: var(--warm); margin-top: 2px; }
+.stappen li p { font-size: 1.07rem; line-height: 1.65; }
 .stappen li.kop { font: 600 1.05rem var(--serif); margin: 22px 0 10px; }
 
 .notities { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--lijn); max-width: 760px; }
@@ -284,17 +273,7 @@ dialog::backdrop { background: rgb(20 15 10 / 40%); }
 .optie p { margin: 0; color: var(--zacht); }
 .optie .knop.hoofd { align-self: flex-start; }
 .voortgang { font-size: 15px; }
-.optie .foto-knop { align-self: flex-start; }
-.fotostrook { display: flex; flex-wrap: wrap; gap: 12px; }
-.fotostrook:empty { display: none; }
-.strookfoto { width: 150px; display: flex; flex-direction: column; gap: 6px; }
-.strookfoto img { width: 150px; height: 150px; object-fit: cover; border-radius: 10px; border: 3px solid transparent; cursor: zoom-in; }
-.strookfoto.gekozen img { border-color: var(--accent); }
-.strook-knoppen { display: flex; justify-content: space-between; align-items: center; }
-.strook-knoppen .knop.klein { font-size: 14px; }
-.uitleg.klein { font-size: 15px; color: var(--zacht); }
-.groot-beeld img { max-width: 100%; max-height: 65dvh; object-fit: contain; border-radius: 10px; -webkit-user-select: auto; user-select: auto; }
-dialog:has(.groot-beeld) { width: min(1000px, 96vw); }
+
 .kaartje { background: var(--vlak); border-radius: var(--rond); box-shadow: var(--schaduw); padding: 18px; margin-bottom: 16px; }
 .kaartje h2 { margin-bottom: 12px; }
 .kaartje dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 16px 0 0; }
@@ -410,3 +389,87 @@ body.kookstand-aan #inhoud { max-width: none; padding: 0; }
   .ab-notities { margin-top: 5mm; padding: 3mm 4mm; background: #fff8e1; border-radius: 2mm; break-inside: avoid; }
   .ab-notities p { margin: 1mm 0; }
 }
+
+
+/* ---------- 2.0: kookboek-uitstraling ---------- */
+#kop.groot { padding-top: calc(env(safe-area-inset-top) + 14px); padding-bottom: 10px; }
+#kop.groot h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); font-style: italic; letter-spacing: -.01em; }
+h2 { font-size: 1.4rem; }
+
+.kaart { border-radius: 20px; }
+.kaart h3 { font-size: 1.12rem; line-height: 1.25; }
+.kaart .foto { aspect-ratio: 4 / 3; }
+
+/* receptpagina */
+.recept-held { display: grid; gap: 24px; margin: 4px 0 36px; }
+.held-foto { border-radius: 22px; aspect-ratio: 4 / 3; box-shadow: var(--schaduw); }
+.held-tekst { display: flex; flex-direction: column; gap: 10px; }
+.held-tekst h1 { font-size: clamp(2rem, 4.6vw, 3.1rem); line-height: 1.08; letter-spacing: -.015em; }
+.bovenschrift { margin: 0; text-transform: uppercase; letter-spacing: .14em; font-size: 13px; font-weight: 600; color: var(--warm); }
+.held-tekst .beschrijving { margin: 0; font: italic 1.12rem/1.55 var(--serif); color: var(--zacht); }
+.kenmerken { display: flex; flex-wrap: wrap; gap: 8px; }
+.kenmerken:empty { display: none; }
+.kenmerk { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px; background: var(--vlak2); font-size: 15px; }
+.kenmerk svg { width: 18px; height: 18px; color: var(--accent); }
+.kenmerk a { color: inherit; }
+.held-tekst .knoppen { margin-top: 8px; }
+.held-tekst .chips { margin: 0; }
+@media (min-width: 760px) {
+  .recept-held.met-foto { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 40px; }
+}
+.papier { background: var(--vlak); border: 1px solid var(--lijn); border-radius: 22px; padding: 20px 24px 12px; box-shadow: var(--schaduw); }
+.recept-kolommen h2 { margin-bottom: 10px; }
+.bereiding h2 { margin-bottom: 18px; }
+.notitie-nieuw textarea { min-height: 46px; }
+
+/* recept toevoegen */
+.toevoegen { display: flex; flex-direction: column; gap: 14px; padding-top: 6px; }
+.tegel {
+  display: flex; align-items: center; gap: 16px;
+  background: var(--vlak); border: 1px solid var(--lijn); border-radius: 22px; padding: 20px;
+  box-shadow: var(--schaduw); color: inherit; text-decoration: none; cursor: pointer;
+}
+.tegel:active { transform: scale(.99); }
+.tegel-icoon { flex: none; width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; background: var(--accent-zacht); color: var(--accent); }
+.tegel-icoon svg { width: 28px; height: 28px; }
+.tegel-tekst { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tegel-tekst b { font: 600 1.25rem var(--serif); }
+.tegel-tekst small { color: var(--zacht); font-size: 15px; line-height: 1.4; }
+.tegel-tekst .rij { margin-top: 6px; }
+.tegel-pijl { font-size: 30px; line-height: 1; opacity: .45; }
+.hoofdtegel { background: var(--accent); border-color: var(--accent); color: var(--accent-tekst); padding: 26px 22px; }
+.hoofdtegel .tegel-icoon { background: rgb(255 255 255 / 18%); color: inherit; }
+.hoofdtegel .tegel-tekst b { font-size: 1.45rem; }
+.hoofdtegel .tegel-tekst small { color: inherit; opacity: .88; }
+
+/* bezig met lezen */
+.bezig-scherm { text-align: center; padding: 40px 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.mini-fotos { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+.mini-fotos img { width: 110px; height: 110px; object-fit: cover; border-radius: 16px; box-shadow: var(--schaduw); }
+.bezig-scherm .stap { margin: 0; font-size: 17px; }
+.voortgangsbalk { width: min(320px, 80%); height: 6px; border-radius: 3px; background: var(--vlak2); overflow: hidden; }
+.voortgangsbalk span { display: block; width: 35%; height: 100%; border-radius: 3px; background: var(--accent); animation: schuif 1.3s ease-in-out infinite; }
+@keyframes schuif { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+
+.leeg-staat { text-align: center; padding: 56px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.leeg-staat img { border-radius: 24px; box-shadow: var(--schaduw); margin-bottom: 8px; }
+.leeg-staat p { color: var(--zacht); margin: 0 0 8px; max-width: 420px; }
+.welkom-icoon { border-radius: 20px; box-shadow: var(--schaduw); }
+.welkom h2 { font-style: italic; }
+
+/* foto bij bewerken + bijsnijden */
+.foto-knoppen { display: flex; flex-wrap: wrap; gap: 8px; }
+.foto-knoppen .knop { min-height: 40px; padding: 0 12px; font-size: 15px; }
+dialog:has(.snij) { width: min(1000px, 96vw); }
+.snij { gap: 12px; }
+.snij-vlak { position: relative; align-self: center; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; border-radius: 10px; }
+.snij-vlak img { display: block; max-width: 100%; max-height: 62dvh; pointer-events: none; }
+.snij-kader { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / 55%); cursor: move; }
+.snij-kader i { position: absolute; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 40%); }
+.snij-kader i[data-h=nw] { left: -14px; top: -14px; cursor: nwse-resize; }
+.snij-kader i[data-h=ne] { right: -14px; top: -14px; cursor: nesw-resize; }
+.snij-kader i[data-h=sw] { left: -14px; bottom: -14px; cursor: nesw-resize; }
+.snij-kader i[data-h=se] { right: -14px; bottom: -14px; cursor: nwse-resize; }
+
+/* vloeiende overgang tussen schermen */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }

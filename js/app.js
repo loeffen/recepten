@@ -1,18 +1,22 @@
-// Receptenapp – schermen en navigatie.
+// Renée's Kookboek – schermen en navigatie.
 
 import { instellingen, bewaarInstellingen, wisInstellingen, isIngesteld } from './instellingen.js';
 import * as gh from './gh.js';
 import * as data from './data.js';
 import * as db from './db.js';
 import { leesRegel, leesRegels, regelTekst, schaal, toonHoeveelheid, sleutelVan } from './ingr.js';
-import { deelIn, leesReceptJson, receptAlsTekst } from './indeling.js';
+import { herkenRecept } from './herken.js';
+import { bijsnijden } from './bijsnijden.js';
 import { maakKookboek } from './kookboek.js';
 
-const VERSIE = '1.2.0';
+const VERSIE = '2.0.0';
+export const APPNAAM = 'Renée’s Kookboek';
 export const CATEGORIEEN = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Soep', 'Salade', 'Nagerecht', 'Bakken', 'Ontbijt & lunch', 'Overig'];
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+// getal en eenheid op één regel houden ("200 °C", "8 minuten")
+const bijElkaar = (s) => s.replace(/(\d)\s+(?=°|graden|min|minuten|uur|sec|g\b|kg\b|ml\b|l\b|cm\b)/g, '$1\u00a0');
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const normaal = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const kop = $('#kop');
@@ -32,7 +36,8 @@ export function meld(tekst, fout = false) {
   meldTimer = setTimeout(() => (m.className = ''), fout ? 6000 : 3000);
 }
 
-function zetKop({ titel = '', terug = null, acties = '' }) {
+function zetKop({ titel = '', terug = null, acties = '', groot = false }) {
+  kop.classList.toggle('groot', groot);
   kop.innerHTML = `
     ${terug ? `<a class="knop terug" href="${terug}" aria-label="Terug"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Terug</span></a>` : ''}
     <h1>${esc(titel)}</h1>
@@ -128,8 +133,8 @@ function schermInstellen() {
   inhoud.innerHTML = `
     <div class="smal">
       ${eerste ? `<div class="welkom">
-        <img src="icons/icon.svg" alt="" width="72" height="72">
-        <h2>Onze recepten</h2>
+        <img src="icons/icon.svg" alt="" width="84" height="84" class="welkom-icoon">
+        <h2>${esc(APPNAAM)}</h2>
         <p>De recepten staan veilig in een privé opslag. Vul één keer per apparaat de sleutel in; daarna onthoudt dit apparaat hem.</p>
       </div>` : ''}
       <form id="instel" class="formulier" autocomplete="off">
@@ -188,7 +193,8 @@ const filter = JSON.parse(sessionStorage.getItem('filter') || '{"zoek":"","cat":
 
 function schermLijst() {
   zetKop({
-    titel: 'Recepten',
+    titel: APPNAAM,
+    groot: true,
     acties: `<button class="knop rond" data-actie="sync" aria-label="Vernieuwen"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg></button>`,
   });
   inhoud.innerHTML = `
@@ -258,7 +264,12 @@ function tekenLijst() {
   if (!alle.length) {
     el.innerHTML = data.staat.bezig || !data.staat.boom
       ? '<p class="leeg-tekst"><span class="draaier"></span> Recepten ophalen…</p>'
-      : `<div class="leeg-tekst"><p>Nog geen recepten.</p><a class="knop hoofd" href="#/nieuw">Eerste recept toevoegen</a></div>`;
+      : `<div class="leeg-staat">
+          <img src="icons/icon.svg" alt="" width="96" height="96">
+          <h2>Nog geen recepten</h2>
+          <p>Voeg een recept toe vanaf een foto, een website of typ het zelf in.</p>
+          <a class="knop hoofd groot" href="#/nieuw">Recept toevoegen</a>
+        </div>`;
     return;
   }
   if (!lijst.length) { el.innerHTML = '<p class="leeg-tekst">Niets gevonden.</p>'; return; }
@@ -291,7 +302,7 @@ function stappenHtml(r) {
   let n = 0;
   return (r.stappen || []).map((s) => /:$/.test(s) && s.length < 60
     ? `<li class="kop">${esc(s.replace(/:$/, ''))}</li>`
-    : `<li><span class="nr">${++n}</span><p>${esc(s)}</p></li>`).join('');
+    : `<li><span class="nr">${++n}</span><p>${esc(bijElkaar(s))}</p></li>`).join('');
 }
 
 function personenKnop(r, p) {
@@ -313,37 +324,46 @@ function schermRecept(id) {
     }
     const { p, factor } = factorVoor(r);
     zetKop({
-      titel: r.titel, terug: '#/',
+      titel: '', terug: '#/',
       acties: `<a class="knop" href="#/bewerk/${encodeURIComponent(id)}">Bewerken</a>`,
     });
     const bron = r.bron?.url
-      ? `<a href="${esc(r.bron.url)}" target="_blank" rel="noopener">${esc(r.bron.naam || 'bron')}</a>`
+      ? `<a href="${esc(r.bron.url)}" target="_blank" rel="noopener">${esc(r.bron.naam || 'Bron')}</a>`
       : esc(r.bron?.naam || '');
+    const kenmerk = (icoon, tekst) => `<span class="kenmerk">${icoon}${tekst}</span>`;
+    const ICOON = {
+      tijd: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
+      bron: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>',
+    };
     inhoud.innerHTML = `
       <article class="recept">
-        <div class="recept-kop">
-          ${r.foto ? fotoBlok(r, 'groot') : ''}
-          <div class="recept-info">
+        <header class="recept-held ${r.foto ? 'met-foto' : ''}">
+          ${r.foto ? `<div class="foto held-foto"><img data-foto="${esc(r.foto)}" alt=""></div>` : ''}
+          <div class="held-tekst">
+            ${r.categorie ? `<p class="bovenschrift">${esc(r.categorie)}</p>` : ''}
             <h1>${esc(r.titel)}</h1>
-            <p class="meta">${[esc(r.categorie), esc(tijdTekst(r.tijd)), bron].filter(Boolean).join(' · ')}</p>
-            ${r.tags?.length ? `<p class="chips">${r.tags.map((t) => `<span class="chip tag">#${esc(t)}</span>`).join('')}</p>` : ''}
             ${r.beschrijving ? `<p class="beschrijving">${esc(r.beschrijving)}</p>` : ''}
+            <div class="kenmerken">
+              ${r.tijd ? kenmerk(ICOON.tijd, esc(tijdTekst(r.tijd))) : ''}
+              ${bron ? kenmerk(ICOON.bron, bron) : ''}
+            </div>
+            ${r.tags?.length ? `<p class="chips">${r.tags.map((t) => `<span class="chip tag">#${esc(t)}</span>`).join('')}</p>` : ''}
             <div class="knoppen">
-              <a class="knop hoofd" href="#/r/${encodeURIComponent(id)}/koken">
-                <svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2z"/><path d="M9 4c0 2 2 2 2 4M13 4c0 2 2 2 2 4"/></svg> Kookstand</a>
-              <button class="knop" data-actie="boodschappen">
-                <svg viewBox="0 0 24 24"><path d="M4 5h2l2 11h10l2-8H7"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="16.5" cy="19.5" r="1.3"/></svg> Op de lijst</button>
+              <a class="knop hoofd groot" href="#/r/${encodeURIComponent(id)}/koken">
+                <svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2z"/><path d="M9 4c0 2 2 2 2 4M13 4c0 2 2 2 2 4"/></svg> Gaan koken</a>
+              <button class="knop groot" data-actie="boodschappen">
+                <svg viewBox="0 0 24 24"><path d="M4 5h2l2 11h10l2-8H7"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="16.5" cy="19.5" r="1.3"/></svg> Op de boodschappenlijst</button>
             </div>
           </div>
-        </div>
+        </header>
         <div class="recept-kolommen">
-          <section class="ingredienten">
+          <section class="ingredienten papier">
             <div class="sectie-kop"><h2>Ingrediënten</h2>${personenKnop(r, p)}</div>
-            <ul class="ing-lijst">${ingredientenHtml(r, factor)}</ul>
+            <ul class="ing-lijst">${ingredientenHtml(r, factor) || '<li class="zacht">Nog geen ingrediënten.</li>'}</ul>
           </section>
           <section class="bereiding">
             <h2>Bereiding</h2>
-            <ol class="stappen">${stappenHtml(r)}</ol>
+            <ol class="stappen">${stappenHtml(r) || '<li class="zacht">Nog geen bereiding.</li>'}</ol>
           </section>
         </div>
         <section class="notities">
@@ -353,9 +373,9 @@ function schermRecept(id) {
               <p>${esc(n.tekst)}</p>
               <small>${esc([n.door, datumTekst(n.datum)].filter(Boolean).join(' · '))}</small>
               <button class="knop klein licht" data-actie="wis-notitie" data-i="${i}" aria-label="Notitie verwijderen">×</button>
-            </div>`).join('') || '<p class="zacht">Nog geen notities. Bijvoorbeeld: “volgende keer minder zout”.</p>'}
+            </div>`).join('')}
           <form class="notitie-nieuw">
-            <textarea name="tekst" rows="2" placeholder="Notitie toevoegen…"></textarea>
+            <textarea name="tekst" rows="1" placeholder="Notitie toevoegen, bijv. “volgende keer minder zout”"></textarea>
             <button class="knop" type="submit">Bewaar</button>
           </form>
         </section>
@@ -485,7 +505,7 @@ async function schermKookstand(id) {
           </aside>
           <section class="koken-stap">
             <p class="stapnr">Stap ${stappen.length ? stap + 1 : 0} van ${stappen.length}</p>
-            <p class="staptekst ${tekst.length > 260 ? 'lang' : ''}">${esc(tekst)}</p>
+            <p class="staptekst ${tekst.length > 260 ? 'lang' : ''}">${esc(bijElkaar(tekst))}</p>
             <div class="timer-knoppen">${tijdenIn(tekst).map((t) => `<button class="knop" data-timer="${t.sec}" data-label="${esc(t.label)}">⏱ ${esc(t.label)}</button>`).join('')}</div>
             <div class="timers"></div>
           </section>
@@ -575,46 +595,76 @@ async function schermKookstand(id) {
 
 // ---------- nieuw recept ----------
 function schermNieuw() {
-  zetKop({ titel: 'Nieuw recept' });
+  zetKop({ titel: 'Recept toevoegen', groot: true });
   inhoud.innerHTML = `
-    <div class="smal">
-      <a class="optie" href="#/bewerk/nieuw">
-        <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg>
-        <div><h2>Zelf invullen</h2><p>Typ het recept in of neem het over.</p></div>
-      </a>
-      <form class="optie" id="via-url">
-        <svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
-        <div>
-          <h2>Van een website</h2>
-          <p>Plak het webadres van een receptpagina. Ophalen duurt ongeveer een halve minuut.</p>
-          <div class="rij">
+    <div class="smal toevoegen">
+      <label class="tegel hoofdtegel">
+        <input type="file" accept="image/*" multiple hidden id="fotos-kiezen">
+        <span class="tegel-icoon"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.6"/><path d="M8.5 6l1.4-2.2h4.2L15.5 6"/></svg></span>
+        <span class="tegel-tekst"><b>Van een foto</b>
+          <small>Kookboek, tijdschrift of papiertje. Kies of maak één of meer foto’s; de app leest het recept zelf en zoekt de foto van het gerecht erbij.</small></span>
+        <span class="tegel-pijl">›</span>
+      </label>
+      <form class="tegel" id="via-url">
+        <span class="tegel-icoon"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>
+        <span class="tegel-tekst"><b>Van een website</b>
+          <small>Plak het webadres van een receptpagina.</small>
+          <span class="rij">
             <input type="url" name="url" placeholder="https://…" required inputmode="url" autocapitalize="off">
             <button class="knop hoofd" type="submit">Ophalen</button>
-          </div>
-          <p class="voortgang zacht" hidden></p>
-        </div>
+          </span>
+          <small class="voortgang" hidden></small>
+        </span>
       </form>
-      <form class="optie" id="via-foto">
-        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M8 5l1.5-2h5L16 5"/></svg>
-        <div>
-          <h2>Uit foto's (kookboek, papiertje)</h2>
-          <p>Kies de foto('s) van het recept, en eventueel een foto van het gerecht. Neem daarna de tekst over en tik op <i>Indelen</i>; je controleert het voorstel daarna.</p>
-          <label class="knop foto-knop">Foto's kiezen<input type="file" accept="image/*" multiple name="fotos" hidden></label>
-          <div class="fotostrook"></div>
-          <ol class="uitleg klein">
-            <li>Gebruik de opdracht <b>Recept herkennen</b> (Apple Intelligence): die leest de foto's en zet het recept klaar. Of: tik op een foto om hem groot te zien, houd je vinger op de tekst → <i>Selecteer alles</i> → <i>Kopieer</i>.</li>
-            <li>Tik op <b>Plak</b>. Bij twee foto's: herhaal voor de tweede foto.</li>
-            <li>Tik bij de foto van het gerecht op <b>Receptfoto</b>.</li>
-          </ol>
-          <div class="rij">
-            <button type="button" class="knop" data-actie="plak">Plak</button>
-            <button type="button" class="knop licht" data-actie="leeg">Tekst wissen</button>
-          </div>
-          <textarea name="tekst" rows="7" placeholder="Hier komt de tekst van het recept…"></textarea>
-          <button class="knop hoofd" type="submit">Indelen</button>
-        </div>
-      </form>
+      <a class="tegel" href="#/bewerk/nieuw">
+        <span class="tegel-icoon"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></span>
+        <span class="tegel-tekst"><b>Zelf typen</b><small>Begin met een leeg recept.</small></span>
+        <span class="tegel-pijl">›</span>
+      </a>
     </div>`;
+
+  $('#fotos-kiezen').onchange = async (e) => {
+    const bestanden = [...e.target.files];
+    if (!bestanden.length) return;
+    const urls = bestanden.map((b) => URL.createObjectURL(b));
+    opruimen.push(() => urls.forEach((u) => URL.revokeObjectURL(u)));
+    inhoud.innerHTML = `
+      <div class="smal bezig-scherm">
+        <div class="mini-fotos">${urls.map((u) => `<img src="${u}" alt="">`).join('')}</div>
+        <h2>Recept lezen</h2>
+        <p class="stap zacht">Even geduld…</p>
+        <div class="voortgangsbalk"><span></span></div>
+        <p class="zacht klein-tekst">Dit gebeurt op je eigen apparaat. De eerste keer duurt het wat langer.</p>
+      </div>`;
+    try {
+      const res = await herkenRecept(bestanden, (t) => { const el = $('.bezig-scherm .stap'); if (el) el.textContent = t; });
+      const r = res.recept;
+      concept = {
+        recept: {
+          titel: r.titel, personen: r.personen, tijd: r.tijd, categorie: '', tags: [],
+          bron: { naam: '', url: '' }, beschrijving: r.beschrijving,
+          ingredienten: r.ingredienten.map(leesRegel).filter(Boolean), stappen: r.stappen, notities: [],
+        },
+        nieuweFoto: res.foto,
+        fotoBron: res.bron,
+        opruimen: [],
+        melding: r.ingredienten.length || r.stappen.length
+          ? 'Gelezen uit je foto. Kijk alles even na, vooral de hoeveelheden, en tik dan op Opslaan.'
+          : 'Er is weinig tekst gevonden. Vul het recept aan, of probeer een scherpere foto.',
+      };
+      location.hash = '#/bewerk/nieuw';
+    } catch (err) {
+      console.error(err);
+      inhoud.innerHTML = `
+        <div class="smal leeg-staat">
+          <h2>Dat lukte niet</h2>
+          <p>${esc(err.message || 'De foto kon niet worden gelezen.')}</p>
+          <div class="knoppen"><a class="knop" href="#/bewerk/nieuw">Zelf typen</a><button class="knop hoofd" data-actie="opnieuw">Opnieuw</button></div>
+        </div>`;
+      inhoud.onclick = (ev) => { if (ev.target.closest('[data-actie=opnieuw]')) schermNieuw(); };
+    }
+  };
+
   $('#via-url').onsubmit = async (e) => {
     e.preventDefault();
     const url = e.target.url.value.trim();
@@ -645,106 +695,6 @@ function schermNieuw() {
       klaar();
     }
   };
-  // ---- uit foto's ----
-  const fForm = $('#via-foto');
-  const fotos = []; // { bestand, url }
-  let receptfoto = -1;
-  let herkend = null; // recept uit de opdracht "Recept herkennen"
-  let herkendTekst = '';
-  const tekenFotos = () => {
-    $('.fotostrook', fForm).innerHTML = fotos.map((f, i) => `
-      <div class="strookfoto ${i === receptfoto ? 'gekozen' : ''}">
-        <img src="${f.url}" alt="Foto ${i + 1}" data-groot="${i}">
-        <div class="strook-knoppen">
-          <button type="button" class="knop klein ${i === receptfoto ? 'hoofd' : ''}" data-receptfoto="${i}">${i === receptfoto ? '✓ Receptfoto' : 'Receptfoto'}</button>
-          <button type="button" class="knop klein licht" data-weg="${i}" aria-label="Foto weghalen">×</button>
-        </div>
-      </div>`).join('');
-  };
-  fForm.fotos.onchange = () => {
-    for (const b of fForm.fotos.files) fotos.push({ bestand: b, url: URL.createObjectURL(b) });
-    fForm.fotos.value = '';
-    tekenFotos();
-  };
-  const plakTekst = (t) => {
-    const ta = fForm.tekst;
-    ta.value = ta.value.trim() ? `${ta.value.trimEnd()}\n\n${t.trim()}` : t.trim();
-    ta.style.height = 'auto';
-    ta.style.height = ta.scrollHeight + 4 + 'px';
-  };
-  fForm.onclick = async (e) => {
-    const g = e.target.closest('[data-groot]');
-    if (g) {
-      const v = $('#venster');
-      v.innerHTML = `<form method="dialog" class="venster-inhoud groot-beeld">
-        <img src="${fotos[+g.dataset.groot].url}" alt="">
-        <p class="zacht">Houd je vinger op de tekst → Selecteer alles → Kopieer. Sluit dan en tik op Plak.</p>
-        <div class="knoppen"><button class="knop" value="dicht">Sluiten</button><button class="knop hoofd" value="plak">Plak en sluit</button></div>
-      </form>`;
-      v.showModal();
-      v.onclose = () => { if (v.returnValue === 'plak') $('[data-actie=plak]', fForm).click(); };
-      return;
-    }
-    const rf = e.target.closest('[data-receptfoto]');
-    if (rf) { receptfoto = receptfoto === +rf.dataset.receptfoto ? -1 : +rf.dataset.receptfoto; tekenFotos(); }
-    const w = e.target.closest('[data-weg]');
-    if (w) {
-      const i = +w.dataset.weg;
-      URL.revokeObjectURL(fotos[i].url);
-      fotos.splice(i, 1);
-      if (receptfoto === i) receptfoto = -1; else if (receptfoto > i) receptfoto--;
-      tekenFotos();
-    }
-    const a = e.target.closest('[data-actie]')?.dataset.actie;
-    if (a === 'plak') {
-      try {
-        const t = await navigator.clipboard.readText();
-        if (!t.trim()) return meld('Het klembord is leeg. Kopieer eerst de tekst uit de foto.');
-        const r = leesReceptJson(t);
-        if (r) {
-          herkend = r;
-          fForm.tekst.value = '';
-          plakTekst(receptAlsTekst(r));
-          herkendTekst = fForm.tekst.value;
-          meld(`Recept herkend: ${r.titel || 'zonder titel'}. Kies eventueel een receptfoto en tik op Indelen.`);
-        } else {
-          plakTekst(t);
-          meld('Tekst geplakt');
-        }
-      } catch {
-        fForm.tekst.focus();
-        meld('Plakken lukte niet automatisch: houd je vinger in het tekstvak en kies Plak.');
-      }
-    }
-    if (a === 'leeg') { fForm.tekst.value = ''; herkend = null; }
-  };
-  fForm.onsubmit = async (e) => {
-    e.preventDefault();
-    const tekst = fForm.tekst.value;
-    if (!tekst.trim() && receptfoto < 0) return meld('Plak eerst de tekst van het recept', true);
-    const klaar = bezigKnop(e.submitter || $('button[type=submit]', fForm), 'Bezig…');
-    // volgorde: herkend recept (ongewijzigd), met de hand geplakte JSON, anders zelf indelen
-    const json = herkend && tekst === herkendTekst ? herkend : leesReceptJson(tekst);
-    const d = json || deelIn(tekst);
-    let nieuweFoto = null;
-    if (receptfoto >= 0) {
-      try { nieuweFoto = await data.verklein(fotos[receptfoto].bestand); } catch { meld('De receptfoto kon niet worden gelezen', true); }
-    }
-    klaar();
-    concept = {
-      recept: {
-        titel: d.titel, personen: d.personen, tijd: json?.tijd ?? null,
-        categorie: CATEGORIEEN.includes(json?.categorie) ? json.categorie : '',
-        tags: json?.tags || [], beschrijving: json?.beschrijving || '',
-        bron: { naam: json?.bron || '', url: '' },
-        ingredienten: d.ingredienten.map(leesRegel).filter(Boolean), stappen: d.stappen, notities: [],
-      },
-      nieuweFoto,
-      opruimen: [],
-    };
-    location.hash = '#/bewerk/nieuw';
-  };
-  opruimen.push(() => fotos.forEach((f) => URL.revokeObjectURL(f.url)));
 }
 
 // ---------- bewerken ----------
@@ -758,6 +708,7 @@ function schermBewerk(id) {
   const origineleSha = nieuw ? null : data.receptSha(id);
   const opruimLijst = c?.opruimen || [];
   let nieuweFoto = c?.nieuweFoto || null;
+  let fotoBron = c?.fotoBron || null; // volledige foto, om opnieuw bij te snijden
   let verwijderFoto = false;
   let opgeslagen = false;
   opruimen.push(() => { if (!opgeslagen && opruimLijst.length) data.ruimOp(opruimLijst).catch(() => {}); });
@@ -765,11 +716,15 @@ function schermBewerk(id) {
   zetKop({ titel: nieuw ? 'Nieuw recept' : 'Bewerken', terug: nieuw ? '#/nieuw' : `#/r/${encodeURIComponent(id)}` });
   inhoud.innerHTML = `
     <form id="bewerk" class="formulier bewerk" autocomplete="off">
+      ${c?.melding ? `<p class="banner">${esc(c.melding)}</p>` : ''}
       <div class="bewerk-boven">
         <div class="foto-kiezer">
           <div class="foto ${r.foto ? '' : 'leeg'}">${r.foto ? `<img data-foto="${esc(r.foto)}" alt="">` : '<span>Geen foto</span>'}</div>
-          <label class="knop">Foto kiezen<input type="file" accept="image/*" name="foto" hidden></label>
-          <button type="button" class="knop licht" data-actie="geen-foto" ${r.foto ? '' : 'hidden'}>Foto weghalen</button>
+          <div class="foto-knoppen">
+            <label class="knop">Andere foto<input type="file" accept="image/*" name="foto" hidden></label>
+            <button type="button" class="knop" data-actie="snij" ${r.foto || nieuweFoto ? '' : 'hidden'}>Bijsnijden</button>
+            <button type="button" class="knop licht" data-actie="geen-foto" ${r.foto || nieuweFoto ? '' : 'hidden'}>Weghalen</button>
+          </div>
         </div>
         <div class="velden">
           <label>Titel <input name="titel" value="${esc(r.titel)}" required autocapitalize="sentences"></label>
@@ -832,7 +787,9 @@ function schermBewerk(id) {
     if (!bestand) return;
     try {
       nieuweFoto = await data.verklein(bestand);
+      fotoBron = nieuweFoto;
       verwijderFoto = false;
+      $('[data-actie=snij]', f).hidden = false;
       const vak = $('.foto-kiezer .foto', f);
       vak.classList.remove('leeg');
       vak.innerHTML = `<img src="${URL.createObjectURL(nieuweFoto)}" alt="">`;
@@ -841,8 +798,21 @@ function schermBewerk(id) {
   };
   f.onclick = async (e) => {
     const a = e.target.closest('[data-actie]')?.dataset.actie;
+    if (a === 'snij') {
+      const vak = $('.foto-kiezer .foto', f);
+      const bronUrl = fotoBron ? URL.createObjectURL(fotoBron) : vak.querySelector('img')?.src;
+      if (!bronUrl) return;
+      const uit = await bijsnijden(bronUrl);
+      if (uit) {
+        nieuweFoto = uit;
+        verwijderFoto = false;
+        vak.classList.remove('leeg');
+        vak.innerHTML = `<img src="${URL.createObjectURL(uit)}" alt="">`;
+      }
+    }
     if (a === 'geen-foto') {
-      nieuweFoto = null; verwijderFoto = true;
+      nieuweFoto = null; fotoBron = null; verwijderFoto = true;
+      $('[data-actie=snij]', f).hidden = true;
       const vak = $('.foto-kiezer .foto', f);
       vak.classList.add('leeg'); vak.innerHTML = '<span>Geen foto</span>';
       e.target.hidden = true;
@@ -1037,7 +1007,7 @@ function schermKookboek() {
   const cats = [...CATEGORIEEN.filter((c) => alle.some((r) => r.categorie === c)), ...(alle.some((r) => !r.categorie) ? [''] : [])];
   inhoud.innerHTML = `
     <form id="kookboek" class="formulier smal">
-      <label>Titel <input name="titel" value="Onze recepten"></label>
+      <label>Titel <input name="titel" value="${esc(APPNAAM)}"></label>
       <label>Ondertitel <input name="ondertitel" placeholder="Bijv. Kerst ${new Date().getFullYear()}"></label>
       <fieldset>
         <legend>Welke recepten?</legend>
@@ -1068,7 +1038,10 @@ function schermKookboek() {
 // ---------- start ----------
 async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.addEventListener('hashchange', toon);
+  window.addEventListener('hashchange', () => {
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(() => toon());
+    else toon();
+  });
   await data.laadLokaal().catch(() => {});
   telBoodschappen();
   toon();
