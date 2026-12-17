@@ -19,7 +19,7 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
 - `js/data.js`: recepten en boodschappenlijst, cache in IndexedDB (`js/db.js`) voor offline lezen. Boodschappen-wijzigingen zijn operaties in een wachtrij die op de nieuwste versie opnieuw worden toegepast (werkt ook offline).
 - `js/ingr.js`: ingrediëntregel ↔ `{hoeveelheid, tot, eenheid, naam}` of `{kop}`, omrekenen per persoon, Nederlandse eenheden.
 - `js/indeling.js`: geplakte tekst (iOS Live Tekst) indelen in titel/ingrediënten/stappen. Scherm *Nieuw → Uit foto's*: 1+ foto's kiezen, één als receptfoto, tekst plakken (knop Plak = `navigator.clipboard.readText`).
-- `tools/maak_opdracht.py`: maakt en ondertekent de iOS-opdracht *Recepttekst* (foto's kiezen → tekst eruit → klembord). Uitvoer staat buiten deze repo (in de werkmap).
+- `tools/maak_opdracht.py`: maakt en ondertekent de iOS-opdrachten *Recept herkennen* (foto's → tekst eruit → Apple Intelligence-stap `is.workflow.actions.askllm` → recept als JSON naar klembord) en *Recepttekst* (alleen tekst, voor apparaten zonder Apple Intelligence). Uitvoer staat buiten deze repo (in de werkmap). De app herkent geplakte recept-JSON met `leesReceptJson()` in `js/indeling.js`. Gekozen voor gratis Apple Intelligence, niet voor een betaalde AI-dienst.
 - `js/kookboek.js`: afdrukversie (voorkant, inhoud, één recept per pagina) via `window.print()` + `@media print`.
 - `js/app.js`: schermen en hash-routes (`#/`, `#/r/<id>`, `#/r/<id>/koken`, `#/bewerk/<id|nieuw>`, `#/nieuw`, `#/boodschappen`, `#/meer`, `#/kookboek`, `#/instellen`).
 - `sw.js`: netwerk eerst, bij geen verbinding de bewaarde kopie. **Bij nieuwe of hernoemde bestanden de lijst `BESTANDEN` bijwerken en `CACHE` ophogen.** Verhoog ook `VERSIE` in `js/app.js`.

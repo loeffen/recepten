@@ -53,3 +53,41 @@ function voegZinnenSamen(regels) {
   if (huidig) stappen.push(huidig);
   return stappen;
 }
+
+// Recept als JSON (bijv. van de opdracht "Recept herkennen" met Apple Intelligence).
+// Geeft null als de tekst geen herkenbaar recept-JSON is.
+export function leesReceptJson(tekst) {
+  if (!tekst) return null;
+  const begin = tekst.indexOf('{');
+  const eind = tekst.lastIndexOf('}');
+  if (begin < 0 || eind <= begin) return null;
+  let o;
+  try { o = JSON.parse(tekst.slice(begin, eind + 1)); } catch { return null; }
+  if (!o || typeof o !== 'object') return null;
+  const lijst = (x) => (Array.isArray(x) ? x : typeof x === 'string' ? x.split('\n') : [])
+    .map((s) => (typeof s === 'string' ? s : s?.tekst || s?.text || s?.naam || '')).map((s) => String(s).trim()).filter(Boolean);
+  const getal = (x) => { const n = parseInt(x, 10); return Number.isFinite(n) && n > 0 ? n : null; };
+  const r = {
+    titel: String(o.titel || o.title || o.naam || '').trim(),
+    personen: getal(o.personen ?? o.porties ?? o.servings),
+    tijd: getal(o.tijd ?? o.bereidingstijd ?? o.minuten),
+    categorie: String(o.categorie || '').trim(),
+    tags: lijst(o.tags).map((t) => t.toLowerCase()),
+    beschrijving: String(o.beschrijving || o.omschrijving || '').trim(),
+    ingredienten: lijst(o.ingredienten || o['ingrediënten'] || o.ingredients),
+    stappen: lijst(o.stappen || o.bereiding || o.instructies || o.steps),
+    bron: String(typeof o.bron === 'object' ? o.bron?.naam || '' : o.bron || '').trim(),
+  };
+  if (!r.titel && !r.ingredienten.length && !r.stappen.length) return null;
+  return r;
+}
+
+// Leesbare tekstversie (voor in het tekstvak), die deelIn() ook weer kan lezen.
+export function receptAlsTekst(r) {
+  return [
+    r.titel,
+    r.personen ? `${r.personen} personen` : '',
+    '', 'Ingrediënten', ...r.ingredienten,
+    '', 'Bereiding', ...r.stappen,
+  ].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n').trim();
+}

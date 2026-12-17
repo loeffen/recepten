@@ -5,10 +5,10 @@ import * as gh from './gh.js';
 import * as data from './data.js';
 import * as db from './db.js';
 import { leesRegel, leesRegels, regelTekst, schaal, toonHoeveelheid, sleutelVan } from './ingr.js';
-import { deelIn } from './indeling.js';
+import { deelIn, leesReceptJson, receptAlsTekst } from './indeling.js';
 import { maakKookboek } from './kookboek.js';
 
-const VERSIE = '1.1.0';
+const VERSIE = '1.2.0';
 export const CATEGORIEEN = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Soep', 'Salade', 'Nagerecht', 'Bakken', 'Ontbijt & lunch', 'Overig'];
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -602,7 +602,7 @@ function schermNieuw() {
           <label class="knop foto-knop">Foto's kiezen<input type="file" accept="image/*" multiple name="fotos" hidden></label>
           <div class="fotostrook"></div>
           <ol class="uitleg klein">
-            <li>Tik op een foto om hem groot te zien. Houd je vinger op de tekst → <i>Selecteer alles</i> → <i>Kopieer</i>. (Lukt dat niet, doe het dan in de Foto's-app, of gebruik de opdracht <i>Recepttekst</i>.)</li>
+            <li>Gebruik de opdracht <b>Recept herkennen</b> (Apple Intelligence): die leest de foto's en zet het recept klaar. Of: tik op een foto om hem groot te zien, houd je vinger op de tekst → <i>Selecteer alles</i> → <i>Kopieer</i>.</li>
             <li>Tik op <b>Plak</b>. Bij twee foto's: herhaal voor de tweede foto.</li>
             <li>Tik bij de foto van het gerecht op <b>Receptfoto</b>.</li>
           </ol>
@@ -649,6 +649,8 @@ function schermNieuw() {
   const fForm = $('#via-foto');
   const fotos = []; // { bestand, url }
   let receptfoto = -1;
+  let herkend = null; // recept uit de opdracht "Recept herkennen"
+  let herkendTekst = '';
   const tekenFotos = () => {
     $('.fotostrook', fForm).innerHTML = fotos.map((f, i) => `
       <div class="strookfoto ${i === receptfoto ? 'gekozen' : ''}">
@@ -698,21 +700,32 @@ function schermNieuw() {
       try {
         const t = await navigator.clipboard.readText();
         if (!t.trim()) return meld('Het klembord is leeg. Kopieer eerst de tekst uit de foto.');
-        plakTekst(t);
-        meld('Tekst geplakt');
+        const r = leesReceptJson(t);
+        if (r) {
+          herkend = r;
+          fForm.tekst.value = '';
+          plakTekst(receptAlsTekst(r));
+          herkendTekst = fForm.tekst.value;
+          meld(`Recept herkend: ${r.titel || 'zonder titel'}. Kies eventueel een receptfoto en tik op Indelen.`);
+        } else {
+          plakTekst(t);
+          meld('Tekst geplakt');
+        }
       } catch {
         fForm.tekst.focus();
         meld('Plakken lukte niet automatisch: houd je vinger in het tekstvak en kies Plak.');
       }
     }
-    if (a === 'leeg') fForm.tekst.value = '';
+    if (a === 'leeg') { fForm.tekst.value = ''; herkend = null; }
   };
   fForm.onsubmit = async (e) => {
     e.preventDefault();
     const tekst = fForm.tekst.value;
     if (!tekst.trim() && receptfoto < 0) return meld('Plak eerst de tekst van het recept', true);
     const klaar = bezigKnop(e.submitter || $('button[type=submit]', fForm), 'Bezig…');
-    const d = deelIn(tekst);
+    // volgorde: herkend recept (ongewijzigd), met de hand geplakte JSON, anders zelf indelen
+    const json = herkend && tekst === herkendTekst ? herkend : leesReceptJson(tekst);
+    const d = json || deelIn(tekst);
     let nieuweFoto = null;
     if (receptfoto >= 0) {
       try { nieuweFoto = await data.verklein(fotos[receptfoto].bestand); } catch { meld('De receptfoto kon niet worden gelezen', true); }
@@ -720,7 +733,10 @@ function schermNieuw() {
     klaar();
     concept = {
       recept: {
-        titel: d.titel, personen: d.personen, categorie: '', tags: [], bron: { naam: '', url: '' },
+        titel: d.titel, personen: d.personen, tijd: json?.tijd ?? null,
+        categorie: CATEGORIEEN.includes(json?.categorie) ? json.categorie : '',
+        tags: json?.tags || [], beschrijving: json?.beschrijving || '',
+        bron: { naam: json?.bron || '', url: '' },
         ingredienten: d.ingredienten.map(leesRegel).filter(Boolean), stappen: d.stappen, notities: [],
       },
       nieuweFoto,
