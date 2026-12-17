@@ -8,8 +8,9 @@ import { leesRegel, leesRegels, regelTekst, schaal, toonHoeveelheid, sleutelVan 
 import { herkenRecept } from './herken.js';
 import { bijsnijden } from './bijsnijden.js';
 import { maakKookboek } from './kookboek.js';
+import { terugVegen, trekVernieuw, tik } from './gebaren.js';
 
-const VERSIE = '2.0.0';
+const VERSIE = '2.1.0';
 export const APPNAAM = 'Renée’s Kookboek';
 export const CATEGORIEEN = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Soep', 'Salade', 'Nagerecht', 'Bakken', 'Ontbijt & lunch', 'Overig'];
 
@@ -23,6 +24,8 @@ const kop = $('#kop');
 const inhoud = $('#inhoud');
 
 let opruimen = []; // functies die bij het verlaten van een scherm draaien
+let lijstY = 0; // waar je in de receptenlijst was, voor als je terugkomt
+let geveegd = false; // net teruggeveegd: geen extra overgang
 let concept = null; // receptvoorstel uit import/plakken, voor het bewerkscherm
 const personenKeuze = new Map();
 
@@ -228,6 +231,10 @@ function schermLijst() {
   };
   teken();
   opruimen.push(data.opWijziging(teken));
+  opruimen.push(trekVernieuw(async () => {
+    try { await data.synchroniseer(); meld('Bijgewerkt'); } catch (err) { meld(err.message, true); }
+  }));
+  if (lijstY) requestAnimationFrame(() => window.scrollTo(0, lijstY));
 }
 
 function zoekTekst(r) {
@@ -909,6 +916,9 @@ function schermBoodschappen() {
   opruimen.push(data.opWijziging(teken));
   // bij openen de nieuwste stand ophalen
   data.synchroniseer().catch(() => {});
+  opruimen.push(trekVernieuw(async () => {
+    try { await data.synchroniseer(); meld('Bijgewerkt'); } catch (err) { meld(err.message, true); }
+  }));
 
   const tekst = () => data.staat.boodschappen.items.filter((i) => !i.gedaan).map(itemTekst).join('\n');
   const kopieer = async () => {
@@ -928,7 +938,7 @@ function schermBoodschappen() {
   };
   inhoud.onchange = (e) => {
     const c = e.target.closest('input[data-id]');
-    if (c) data.wijzigBoodschappen({ soort: 'afvinken', id: c.dataset.id, gedaan: c.checked });
+    if (c) { tik(); data.wijzigBoodschappen({ soort: 'afvinken', id: c.dataset.id, gedaan: c.checked }); }
   };
   inhoud.onclick = async (e) => {
     const w = e.target.closest('[data-wis]');
@@ -1039,8 +1049,17 @@ function schermKookboek() {
 async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   window.addEventListener('hashchange', () => {
-    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(() => toon());
+    if (document.body.dataset.scherm === 'lijst') lijstY = window.scrollY;
+    const overgang = document.startViewTransition && !geveegd && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    geveegd = false;
+    if (overgang) document.startViewTransition(() => toon());
     else toon();
+  });
+  terugVegen({ pagina: $('#pagina'), kop, naVegen: (href) => { geveegd = true; location.hash = href; } });
+  // nogmaals op de actieve tab tikken = terug naar boven (zoals in iOS-apps)
+  $('#tabs').addEventListener('click', (e) => {
+    const a = e.target.closest('a.actief');
+    if (a && (location.hash || '#/') === a.getAttribute('href') && window.scrollY > 0) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   });
   await data.laadLokaal().catch(() => {});
   telBoodschappen();

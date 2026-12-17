@@ -473,3 +473,21 @@ dialog:has(.snij) { width: min(1000px, 96vw); }
 
 /* vloeiende overgang tussen schermen */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+
+/* ---------- 2.1: gebaren en tikgevoel ---------- */
+#tabs, .knop, .kaart, .tegel, .chip, .kenmerk { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body:has(.wordt-geveegd) { background: var(--vlak2); }
+#pagina.wordt-geveegd { background: var(--bg); min-height: 100dvh; box-shadow: -12px 0 32px rgb(0 0 0 / 14%); }
+.trekker {
+  position: fixed; z-index: 9; left: 50%; top: 0;
+  width: 40px; height: 40px; margin-left: -20px; border-radius: 50%;
+  background: var(--vlak); color: var(--accent); box-shadow: var(--schaduw);
+  display: grid; place-items: center; pointer-events: none; opacity: 0;
+  transform: translateY(calc(var(--top, 70px) - 46px + var(--a, 0px)));
+  transition: transform .25s ease, opacity .25s ease;
+}
+@media (min-width: 900px) { .trekker { left: calc(50% + 45px); } }
+.trekker svg { width: 20px; height: 20px; transition: transform .2s; }
+.trekker.klaar svg { transform: rotate(180deg); }
+.trekker.bezig svg { display: none; }
+.trekker.bezig::after { content: ""; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--accent-zacht); border-top-color: var(--accent); animation: draai .8s linear infinite; }

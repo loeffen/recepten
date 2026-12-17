@@ -21,6 +21,7 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
 - `js/herken.js`: recept van foto's lezen in de app zelf met Tesseract.js (v7, Nederlands, pas geladen bij gebruik via jsDelivr). Twee rondes: hele pagina, daarna alleen de tekstkolom. Titel = grootste letters bovenin; tekst naast de kolom = beschrijving; de receptfoto is een foto zonder tekst of anders het tekstvrije deel van de pagina (automatisch uitgesneden). Gratis, geen AI-dienst, geen opdrachten (Shortcuts) meer.
 - `js/indeling.js`: herkende tekst indelen in titel, personen, tijd, ingrediënten en stappen.
 - `js/bijsnijden.js`: venster om de receptfoto zelf bij te snijden (kader met hoeken).
+- `js/gebaren.js`: app-gevoel: terugvegen vanaf de linkerrand (alleen op het beginscherm; in Safari zelf doet de browser dat), omlaag trekken om te vernieuwen (lijst, boodschappen), en `tik()` voor een haptisch tikje via een verborgen `<input switch>` (iOS 18+, alleen direct na een aanraking). De lijst onthoudt de scrollpositie; nogmaals op de actieve tab tikken = naar boven.
 - `js/kookboek.js`: afdrukversie (voorkant, inhoud, één recept per pagina) via `window.print()` + `@media print`.
 - `js/app.js`: schermen en hash-routes (`#/`, `#/r/<id>`, `#/r/<id>/koken`, `#/bewerk/<id|nieuw>`, `#/nieuw`, `#/boodschappen`, `#/meer`, `#/kookboek`, `#/instellen`).
 - `sw.js`: netwerk eerst, bij geen verbinding de bewaarde kopie. **Bij nieuwe of hernoemde bestanden de lijst `BESTANDEN` bijwerken en `CACHE` ophogen.** Verhoog ook `VERSIE` in `js/app.js`.

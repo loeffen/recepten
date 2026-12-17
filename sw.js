@@ -1,10 +1,11 @@
 // Service worker: de app zelf offline beschikbaar. Eerst netwerk (altijd de nieuwste versie),
 // bij geen verbinding de bewaarde kopie. Verzoeken naar GitHub gaan hier niet langs de cache:
 // recepten en foto's bewaart de app zelf in IndexedDB.
-const CACHE = 'kookboek-v4';
+const CACHE = 'kookboek-v5';
 const BESTANDEN = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/app.js', 'js/data.js', 'js/db.js', 'js/gh.js', 'js/ingr.js', 'js/indeling.js', 'js/instellingen.js', 'js/kookboek.js', 'js/herken.js', 'js/bijsnijden.js',
+  'js/gebaren.js',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
