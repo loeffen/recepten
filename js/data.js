@@ -162,6 +162,13 @@ export async function verwijderRecept(id) {
   await synchroniseer();
 }
 
+// foto van de kok op de beginpagina (privé, in de gegevens-repo)
+export const KOKFOTO = 'beginpagina/kok.jpg';
+export async function bewaarKokFoto(blob) {
+  await gh.schrijf(async () => [{ pad: KOKFOTO, inhoud: blob }], 'Foto beginpagina gewijzigd');
+  await synchroniseer();
+}
+
 export async function ruimOp(paden) {
   await gh.schrijf(async () => paden.map((pad) => ({ pad, inhoud: null })), 'Import opgeruimd');
 }

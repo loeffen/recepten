@@ -9,6 +9,7 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
   - `recepten/<id>.json`: één bestand per recept
   - `fotos/*.jpg`: verkleind tot max. 1600 px, JPEG 0,82
   - `boodschappen.json`: gedeelde boodschappenlijst
+  - `beginpagina/kok.jpg`: foto van Renée op de beginpagina (privé; te wijzigen via Meer)
   - `import/`: tijdelijke importresultaten (de app ruimt ze op)
   - `.github/workflows/importeer.yml` + `.github/scripts/importeer.py`: recept van een webadres ophalen (schema.org Recipe JSON-LD)
 - **Toegang**: één fine-grained token, alleen voor `recepten-data`, met *Contents: Read and write* en *Actions: Read and write* (voor de import). Wordt per apparaat ingevuld en staat in localStorage (`recepten.instellingen`). Zonder sleutel toont de app alleen het instelscherm. Nooit een sleutel in deze openbare repo zetten.
@@ -22,8 +23,9 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
 - `js/indeling.js`: herkende tekst indelen in titel, personen, tijd, ingrediënten en stappen.
 - `js/bijsnijden.js`: venster om de receptfoto zelf bij te snijden (kader met hoeken).
 - `js/gebaren.js`: app-gevoel: terugvegen vanaf de linkerrand (alleen op het beginscherm; in Safari zelf doet de browser dat), omlaag trekken om te vernieuwen (lijst, boodschappen), en `tik()` voor een haptisch tikje via een verborgen `<input switch>` (iOS 18+, alleen direct na een aanraking). De lijst onthoudt de scrollpositie; nogmaals op de actieve tab tikken = naar boven.
+- `js/keuken.js`: SVG-tekening van een klassieke keuken (rek met gerei, plank met potten) voor de beginpagina; kleuren via CSS `.keuken`.
 - `js/kookboek.js`: afdrukversie (voorkant, inhoud, één recept per pagina) via `window.print()` + `@media print`.
-- `js/app.js`: schermen en hash-routes (`#/`, `#/r/<id>`, `#/r/<id>/koken`, `#/bewerk/<id|nieuw>`, `#/nieuw`, `#/boodschappen`, `#/meer`, `#/kookboek`, `#/instellen`).
+- `js/app.js`: schermen en hash-routes (`#/` beginpagina, `#/recepten` lijst, `#/r/<id>`, `#/r/<id>/koken`, `#/bewerk/<id|nieuw>`, `#/nieuw`, `#/boodschappen`, `#/meer`, `#/kookboek`, `#/instellen`).
 - `sw.js`: netwerk eerst, bij geen verbinding de bewaarde kopie. **Bij nieuwe of hernoemde bestanden de lijst `BESTANDEN` bijwerken en `CACHE` ophogen.** Verhoog ook `VERSIE` in `js/app.js`.
 - De browser mag de verloopdatum van de sleutel niet uitlezen (header niet vrijgegeven via CORS); die vult de gebruiker in en de app waarschuwt 30 dagen van tevoren.
 

@@ -9,8 +9,9 @@ import { herkenRecept } from './herken.js';
 import { bijsnijden } from './bijsnijden.js';
 import { maakKookboek } from './kookboek.js';
 import { terugVegen, trekVernieuw, tik } from './gebaren.js';
+import { KEUKEN_SVG } from './keuken.js';
 
-const VERSIE = '2.1.0';
+const VERSIE = '2.2.0';
 export const APPNAAM = 'Renée’s Kookboek';
 export const CATEGORIEEN = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Soep', 'Salade', 'Nagerecht', 'Bakken', 'Ontbijt & lunch', 'Overig'];
 
@@ -25,6 +26,7 @@ const inhoud = $('#inhoud');
 
 let opruimen = []; // functies die bij het verlaten van een scherm draaien
 let lijstY = 0; // waar je in de receptenlijst was, voor als je terugkomt
+let herkomst = '#/recepten'; // waar Terug in een recept naartoe gaat (start of lijst)
 let geveegd = false; // net teruggeveegd: geen extra overgang
 let concept = null; // receptvoorstel uit import/plakken, voor het bewerkscherm
 const personenKeuze = new Map();
@@ -99,13 +101,15 @@ async function toon() {
   inhoud.onclick = inhoud.oninput = inhoud.onchange = inhoud.onsubmit = kop.onclick = null;
   const { naam, id, sub } = route();
   if (!isIngesteld() && naam !== 'instellen') { location.replace('#/instellen'); return; }
-  const tab = { '': 'recepten', r: 'recepten', boodschappen: 'boodschappen', nieuw: 'nieuw', bewerk: 'nieuw', meer: 'meer', kookboek: 'meer', instellen: 'meer' }[naam];
+  if (naam === '' || naam === 'recepten') herkomst = naam ? '#/recepten' : '#/';
+  const tab = { '': 'start', recepten: 'recepten', r: 'recepten', boodschappen: 'boodschappen', nieuw: 'nieuw', bewerk: 'nieuw', meer: 'meer', kookboek: 'meer', instellen: 'meer' }[naam];
   $$('#tabs a').forEach((a) => a.classList.toggle('actief', a.dataset.tab === tab));
-  document.body.dataset.scherm = naam || 'lijst';
+  document.body.dataset.scherm = naam || 'start';
   window.scrollTo(0, 0);
   try {
     if (naam === 'instellen') return schermInstellen();
-    if (naam === '') return schermLijst();
+    if (naam === '') return schermStart();
+    if (naam === 'recepten') return schermLijst();
     if (naam === 'r' && sub === 'koken') return schermKookstand(id);
     if (naam === 'r') return schermRecept(id);
     if (naam === 'bewerk') return schermBewerk(id);
@@ -189,6 +193,109 @@ function schermInstellen() {
       klaar();
     }
   };
+}
+
+// ---------- beginpagina ----------
+function groet() {
+  const u = new Date().getHours();
+  const naam = instellingen().naam;
+  return (u < 6 ? 'Goedenacht' : u < 12 ? 'Goedemorgen' : u < 18 ? 'Goedemiddag' : 'Goedenavond') + (naam ? `, ${naam}` : '');
+}
+
+let suggestieStap = 0; // "Andere suggestie" schuift door; zonder klikken elke dag een ander recept
+function suggestie(alle) {
+  if (!alle.length) return null;
+  const d = new Date();
+  const dag = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate();
+  return alle[(dag * 7919 + suggestieStap) % alle.length];
+}
+
+function kaartHtml(r) {
+  return `
+    <a class="kaart" href="#/r/${encodeURIComponent(r.id)}">
+      ${fotoBlok(r)}
+      <div class="kaart-tekst">
+        <h3>${esc(r.titel)}</h3>
+        <p>${[r.categorie, tijdTekst(r.tijd)].filter(Boolean).map(esc).join(' · ')}</p>
+      </div>
+    </a>`;
+}
+
+function schermStart() {
+  zetKop({ titel: '' });
+  inhoud.innerHTML = `
+    <div class="begin">
+      <header class="begin-held">
+        <figure class="portret">
+          <div class="lijst"><img alt="Renée" hidden><img class="geen-foto" src="icons/icon.svg" alt="" hidden></div>
+          <figcaption>uit de keuken van Renée</figcaption>
+        </figure>
+        <div class="begin-tekst">
+          <p class="bovenschrift">${esc(groet())}</p>
+          <h1 class="sierletter">Renée’s Kookboek</h1>
+          <p class="ondertitel" id="aantal"></p>
+          <div class="sier" aria-hidden="true"><span></span>❦\uFE0E<span></span></div>
+          <div id="suggestie"></div>
+        </div>
+      </header>
+      <div class="keuken-plank">${KEUKEN_SVG}</div>
+      <div id="begin-meer"></div>
+    </div>`;
+
+  const portret = async () => {
+    const [foto, leeg] = $$('.portret img');
+    const url = await data.fotoUrl(data.KOKFOTO).catch(() => null);
+    if (url) { foto.src = url; foto.hidden = false; leeg.hidden = true; } else if (data.staat.boom) { leeg.hidden = false; }
+  };
+
+  const teken = () => {
+    const alle = data.recepten();
+    $('#aantal').textContent = alle.length ? `${alle.length} ${alle.length === 1 ? 'recept' : 'recepten'} om te koesteren` : 'Recepten om te koesteren';
+    const s = suggestie(alle);
+    $('#suggestie').innerHTML = s ? `
+      <p class="suggestie-kop">Wat eten we vandaag?</p>
+      <div class="suggestie">
+        <a href="#/r/${encodeURIComponent(s.id)}" class="suggestie-foto">${fotoBlok(s)}</a>
+        <div class="suggestie-tekst">
+          <h2><a href="#/r/${encodeURIComponent(s.id)}">${esc(s.titel)}</a></h2>
+          <p class="zacht">${[s.categorie, tijdTekst(s.tijd), s.personen ? `${s.personen} pers.` : ''].filter(Boolean).map(esc).join(' · ')}</p>
+          <div class="rij">
+            <a class="knop hoofd" href="#/r/${encodeURIComponent(s.id)}">Bekijken</a>
+            ${alle.length > 1 ? '<button class="knop" data-actie="ander" aria-label="Andere suggestie"><svg viewBox="0 0 24 24"><path d="M4 7h11l-3-3M20 17H9l3 3"/></svg> Andere</button>' : ''}
+          </div>
+        </div>
+      </div>`
+      : data.staat.boom && !data.staat.bezig ? `
+      <div class="rij"><a class="knop hoofd groot" href="#/nieuw">Eerste recept toevoegen</a></div>` : '';
+
+    const nieuwste = [...alle].sort((a, b) => (b.aangemaakt || '').localeCompare(a.aangemaakt || '')).slice(0, 8);
+    const soorten = CATEGORIEEN.map((c) => [c, alle.filter((r) => r.categorie === c).length]).filter(([, n]) => n);
+    $('#begin-meer').innerHTML = alle.length ? `
+      <section class="begin-sectie">
+        <div class="sectie-kop"><h2>Laatst toegevoegd</h2><a href="#/recepten" data-sort="nieuw">Alles</a></div>
+        <div class="rij-kaarten">${nieuwste.map(kaartHtml).join('')}</div>
+      </section>
+      ${soorten.length ? `<section class="begin-sectie">
+        <div class="sectie-kop"><h2>Wat wil je maken?</h2></div>
+        <div class="soorten">${soorten.map(([c, n]) => `<button class="soort" data-soort="${esc(c)}"><b>${esc(c)}</b><span>${n} ${n === 1 ? 'recept' : 'recepten'}</span></button>`).join('')}</div>
+      </section>` : ''}
+      <p class="begin-alles"><a class="knop groot" href="#/recepten">Alle recepten bekijken</a></p>` : '';
+    laadFotos(inhoud);
+    portret();
+  };
+
+  inhoud.onclick = (e) => {
+    if (e.target.closest('[data-actie=ander]')) { suggestieStap++; tik(); teken(); return; }
+    const soort = e.target.closest('[data-soort]');
+    if (soort) { Object.assign(filter, { cat: soort.dataset.soort, tag: '', zoek: '' }); lijstY = 0; location.hash = '#/recepten'; return; }
+    const alles = e.target.closest('[data-sort]');
+    if (alles) { Object.assign(filter, { cat: '', tag: '', zoek: '', sort: alles.dataset.sort }); lijstY = 0; }
+  };
+  teken();
+  opruimen.push(data.opWijziging(teken));
+  opruimen.push(trekVernieuw(async () => {
+    try { await data.synchroniseer(); meld('Bijgewerkt'); } catch (err) { meld(err.message, true); }
+  }));
 }
 
 // ---------- receptenlijst ----------
@@ -325,13 +432,13 @@ function schermRecept(id) {
   const teken = () => {
     const r = data.recept(id);
     if (!r) {
-      zetKop({ titel: '', terug: '#/' });
+      zetKop({ titel: '', terug: herkomst });
       inhoud.innerHTML = `<p class="leeg-tekst">${data.staat.bezig ? '<span class="draaier"></span> Laden…' : 'Dit recept bestaat niet (meer).'}</p>`;
       return;
     }
     const { p, factor } = factorVoor(r);
     zetKop({
-      titel: '', terug: '#/',
+      titel: '', terug: herkomst,
       acties: `<a class="knop" href="#/bewerk/${encodeURIComponent(id)}">Bewerken</a>`,
     });
     const bron = r.bron?.url
@@ -827,7 +934,7 @@ function schermBewerk(id) {
     if (a === 'verwijder') {
       if (!confirm(`"${bestaand.titel}" verwijderen? (Via de geschiedenis op GitHub is het later nog terug te halen.)`)) return;
       const klaar = bezigKnop(e.target, 'Verwijderen…');
-      try { await data.verwijderRecept(id); meld('Recept verwijderd'); location.hash = '#/'; }
+      try { await data.verwijderRecept(id); meld('Recept verwijderd'); location.hash = '#/recepten'; }
       catch (err) { meld(err.message, true); klaar(); }
     }
   };
@@ -970,6 +1077,13 @@ function schermMeer() {
         <svg viewBox="0 0 24 24"><path d="M6 4h10l3 3v13H6z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>
         <div><h2>Kookboek maken</h2><p>Alle of een deel van de recepten als pdf of op papier, met voorkant en inhoudsopgave.</p></div>
       </a>
+      <section class="kaartje begin-foto">
+        <h2>Foto op de beginpagina</h2>
+        <div class="rij">
+          <img id="kok-klein" alt="" hidden>
+          <label class="knop">Andere foto kiezen<input type="file" accept="image/*" id="kok-kiezen" hidden></label>
+        </div>
+      </section>
       <section class="kaartje">
         <h2>Dit apparaat</h2>
         <form id="naam" class="rij"><input name="naam" value="${esc(s.naam)}" placeholder="Je naam"><button class="knop">Bewaar naam</button></form>
@@ -995,6 +1109,22 @@ function schermMeer() {
       </section>
       <p class="zacht klein-tekst">Versie ${VERSIE}</p>
     </div>`;
+  data.fotoUrl(data.KOKFOTO).then((u) => { if (u) { $('#kok-klein').src = u; $('#kok-klein').hidden = false; } }).catch(() => {});
+  $('#kok-kiezen').onchange = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    const uit = await bijsnijden(url, null, 'Kies het stuk van de foto dat op de beginpagina komt; maak het kader groter of kleiner met de hoeken.');
+    URL.revokeObjectURL(url);
+    if (!uit) return;
+    meld('Foto opslaan…');
+    try {
+      await data.bewaarKokFoto(await data.verklein(uit, 1200));
+      meld('Foto op de beginpagina gewijzigd');
+      schermMeer();
+    } catch (err) { meld(err.message, true); }
+  };
   $('#naam').onsubmit = (e) => { e.preventDefault(); bewaarInstellingen({ naam: e.target.naam.value.trim() }); meld('Naam bewaard'); };
   inhoud.onclick = async (e) => {
     const a = e.target.closest('[data-actie]')?.dataset.actie;
@@ -1049,7 +1179,7 @@ function schermKookboek() {
 async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   window.addEventListener('hashchange', () => {
-    if (document.body.dataset.scherm === 'lijst') lijstY = window.scrollY;
+    if (document.body.dataset.scherm === 'recepten') lijstY = window.scrollY;
     const overgang = document.startViewTransition && !geveegd && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     geveegd = false;
     if (overgang) document.startViewTransition(() => toon());

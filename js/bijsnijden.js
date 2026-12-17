@@ -1,12 +1,12 @@
 // Foto bijsnijden: kader slepen of aan de hoeken groter/kleiner maken. Geeft een JPEG-Blob terug (of null).
 
-export function bijsnijden(url, beginKader = null) {
+export function bijsnijden(url, beginKader = null, uitleg = 'Sleep het kader naar het gerecht; maak het groter of kleiner met de hoeken.') {
   return new Promise((klaar) => {
     const v = document.getElementById('venster');
     v.innerHTML = `
       <div class="venster-inhoud snij">
         <h2>Foto bijsnijden</h2>
-        <p class="zacht">Sleep het kader naar het gerecht; maak het groter of kleiner met de hoeken.</p>
+        <p class="zacht">${uitleg}</p>
         <div class="snij-vlak">
           <img src="${url}" alt="" draggable="false">
           <div class="snij-kader"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div>
