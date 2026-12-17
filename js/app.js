@@ -6,12 +6,13 @@ import * as data from './data.js';
 import * as db from './db.js';
 import { leesRegel, leesRegels, regelTekst, schaal, toonHoeveelheid, sleutelVan } from './ingr.js';
 import { herkenRecept } from './herken.js';
+import { raadSoort } from './indeling.js';
 import { bijsnijden } from './bijsnijden.js';
 import { maakKookboek } from './kookboek.js';
 import { terugVegen, trekVernieuw, tik } from './gebaren.js';
 import { KEUKEN_SVG } from './keuken.js';
 
-const VERSIE = '2.2.0';
+const VERSIE = '2.2.1';
 export const APPNAAM = 'Renée’s Kookboek';
 export const CATEGORIEEN = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Soep', 'Salade', 'Nagerecht', 'Bakken', 'Ontbijt & lunch', 'Overig'];
 
@@ -753,9 +754,10 @@ function schermNieuw() {
     try {
       const res = await herkenRecept(bestanden, (t) => { const el = $('.bezig-scherm .stap'); if (el) el.textContent = t; });
       const r = res.recept;
+      const soort = raadSoort(r);
       concept = {
         recept: {
-          titel: r.titel, personen: r.personen, tijd: r.tijd, categorie: '', tags: [],
+          titel: r.titel, personen: r.personen, tijd: r.tijd, categorie: soort, tags: [],
           bron: { naam: '', url: '' }, beschrijving: r.beschrijving,
           ingredienten: r.ingredienten.map(leesRegel).filter(Boolean), stappen: r.stappen, notities: [],
         },
@@ -763,7 +765,7 @@ function schermNieuw() {
         fotoBron: res.bron,
         opruimen: [],
         melding: r.ingredienten.length || r.stappen.length
-          ? 'Gelezen uit je foto. Kijk alles even na, vooral de hoeveelheden, en tik dan op Opslaan.'
+          ? `Gelezen uit je foto. Kijk alles even na, vooral de hoeveelheden${soort ? `; de soort (${soort}) is geraden en kun je hieronder wijzigen` : ''}. Tik dan op Opslaan.`
           : 'Er is weinig tekst gevonden. Vul het recept aan, of probeer een scherpere foto.',
       };
       location.hash = '#/bewerk/nieuw';
@@ -793,7 +795,8 @@ function schermNieuw() {
         throw new Error(res.melding || 'Ophalen mislukt.');
       }
       const i = res.recept;
-      const cat = CATEGORIEEN.find((c) => i.categorie?.some((x) => normaal(x).startsWith(normaal(c).slice(0, 5)))) || '';
+      const vanSite = CATEGORIEEN.find((c) => i.categorie?.some((x) => normaal(x).startsWith(normaal(c).slice(0, 5))));
+      const cat = vanSite || raadSoort({ titel: i.titel, beschrijving: i.beschrijving, ingredienten: i.ingredienten });
       concept = {
         recept: {
           titel: i.titel, personen: i.personen, tijd: i.tijd, categorie: cat,
@@ -802,6 +805,7 @@ function schermNieuw() {
           stappen: i.stappen || [], foto: res.foto || '', notities: [],
         },
         opruimen: [res.pad, ...(res.foto ? [res.foto] : [])],
+        melding: !vanSite && cat ? `De soort (${cat}) is geraden; je kunt hem hieronder wijzigen.` : '',
       };
       location.hash = '#/bewerk/nieuw';
     } catch (err) {
@@ -1180,10 +1184,18 @@ async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   window.addEventListener('hashchange', () => {
     if (document.body.dataset.scherm === 'recepten') lijstY = window.scrollY;
-    const overgang = document.startViewTransition && !geveegd && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const overgang = document.startViewTransition && !geveegd && document.visibilityState === 'visible' &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches;
     geveegd = false;
-    if (overgang) document.startViewTransition(() => toon());
-    else toon();
+    // Altijd precies één keer tekenen, ook als de browser de overgang afbreekt (bijv. app op de achtergrond).
+    let getekend = false;
+    const teken = () => { if (!getekend) { getekend = true; toon(); } };
+    if (overgang) {
+      const vt = document.startViewTransition(teken);
+      vt.ready.catch(() => {});
+      vt.finished.catch(() => {}).then(teken);
+      setTimeout(teken, 600);
+    } else teken();
   });
   terugVegen({ pagina: $('#pagina'), kop, naVegen: (href) => { geveegd = true; location.hash = href; } });
   // nogmaals op de actieve tab tikken = terug naar boven (zoals in iOS-apps)

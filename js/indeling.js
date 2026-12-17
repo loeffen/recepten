@@ -75,3 +75,29 @@ function voegZinnenSamen(regels) {
   if (huidig) stappen.push(huidig);
   return stappen;
 }
+
+// Soort (categorie) raden uit titel, beschrijving en ingrediënten. Geeft '' als het niet duidelijk is;
+// de gebruiker kan de soort daarna altijd wijzigen.
+const SOORTEN = [
+  ['Soep', /soep|bouillon|potage|velout[eé]|gazpacho|minestrone|chowder|bisque|ramen\b|pho\b/],
+  ['Salade', /salade|slaatje|\bsla\b|coleslaw|tabouleh|taboul[eé]/],
+  ['Nagerecht', /tiramisu|mousse|pudding|\bijs\b|ijsje|parfait|panna ?cotta|cr[eè]me br[uû]l[eé]e|toetje|dessert|sorbet|bavarois|trifle|crumble|vla\b|clafoutis|semifreddo|profiterole|sabayon|zabaglione/],
+  ['Ontbijt & lunch', /ontbijt|lunch|pannenkoek|wentelteef|omelet|shakshuka|granola|muesli|smoothie|tosti|sandwich|broodje|\bwrap|poffertjes|roerei|gebakken ei|overnight oats|havermout|yoghurt/],
+  ['Bakken', /taart|cake|brood|koek|muffin|brownie|scone|focaccia|\bbol(len|letjes)?\b|gebak|tulband|cupcake|wafel|baguette|ciabatta|croissant|bladerdeeg|kaneelbroodjes|stol\b|cheesecake|cookie/],
+  ['Voorgerecht', /crostini|bruschetta|carpaccio|borrel|hapje|\bdip\b|tapenade|hummus|houmous|pat[eé]\b|terrine|amuse|voorgerecht|tartaar|ceviche|antipasti|tapas|bitterbal|toastje/],
+  ['Hoofdgerecht', /pasta|spaghetti|lasagne|risotto|stoof|stamppot|curry|ovenschotel|gehakt|\bkip|kipfilet|\bvis\b|zalm|kabeljauw|biefstuk|tajine|\bwok|nasi|bami|schnitzel|burger|pizza|hachee|goulash|chili|ragout|paella|quiche|ovengerecht|lamsbout|varkenshaas|saté|sat[eé]\b/],
+  ['Bijgerecht', /aardappel|puree|krieltjes|frites|gratin|rijst\b|couscous|bulgur|groenten?\b|bijgerecht|spruitjes|witlof|rode kool|zuurkool/],
+];
+
+export function raadSoort({ titel = '', beschrijving = '', ingredienten = [] } = {}) {
+  const klein = (s) => String(s || '').toLowerCase();
+  // eerst de titel (meest zeker), dan de beschrijving
+  for (const tekst of [klein(titel), klein(beschrijving)]) {
+    if (!tekst) continue;
+    for (const [soort, re] of SOORTEN) if (re.test(tekst)) return soort;
+  }
+  // geen aanwijzing in de tekst: veel bakingrediënten = Bakken
+  const ing = ingredienten.map((i) => klein(typeof i === 'string' ? i : i?.naam)).join(' ');
+  if (/bloem|zelfrijzend|bakpoeder|gist/.test(ing) && /boter/.test(ing) && /suiker/.test(ing)) return 'Bakken';
+  return '';
+}
