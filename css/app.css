@@ -284,6 +284,17 @@ dialog::backdrop { background: rgb(20 15 10 / 40%); }
 .optie p { margin: 0; color: var(--zacht); }
 .optie .knop.hoofd { align-self: flex-start; }
 .voortgang { font-size: 15px; }
+.optie .foto-knop { align-self: flex-start; }
+.fotostrook { display: flex; flex-wrap: wrap; gap: 12px; }
+.fotostrook:empty { display: none; }
+.strookfoto { width: 150px; display: flex; flex-direction: column; gap: 6px; }
+.strookfoto img { width: 150px; height: 150px; object-fit: cover; border-radius: 10px; border: 3px solid transparent; cursor: zoom-in; }
+.strookfoto.gekozen img { border-color: var(--accent); }
+.strook-knoppen { display: flex; justify-content: space-between; align-items: center; }
+.strook-knoppen .knop.klein { font-size: 14px; }
+.uitleg.klein { font-size: 15px; color: var(--zacht); }
+.groot-beeld img { max-width: 100%; max-height: 65dvh; object-fit: contain; border-radius: 10px; -webkit-user-select: auto; user-select: auto; }
+dialog:has(.groot-beeld) { width: min(1000px, 96vw); }
 .kaartje { background: var(--vlak); border-radius: var(--rond); box-shadow: var(--schaduw); padding: 18px; margin-bottom: 16px; }
 .kaartje h2 { margin-bottom: 12px; }
 .kaartje dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 16px 0 0; }

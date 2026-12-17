@@ -18,7 +18,8 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
 - `js/gh.js`: GitHub API. Lezen via `git/trees?recursive=1` + blobs op SHA (gecachet). Schrijven via de Git Data API (blobs → tree → commit → ref-update zonder force); bij een gelijktijdige commit (422) wordt de wijziging opnieuw opgebouwd. Recept + foto = één commit.
 - `js/data.js`: recepten en boodschappenlijst, cache in IndexedDB (`js/db.js`) voor offline lezen. Boodschappen-wijzigingen zijn operaties in een wachtrij die op de nieuwste versie opnieuw worden toegepast (werkt ook offline).
 - `js/ingr.js`: ingrediëntregel ↔ `{hoeveelheid, tot, eenheid, naam}` of `{kop}`, omrekenen per persoon, Nederlandse eenheden.
-- `js/indeling.js`: geplakte tekst (iOS Live Tekst) indelen in titel/ingrediënten/stappen.
+- `js/indeling.js`: geplakte tekst (iOS Live Tekst) indelen in titel/ingrediënten/stappen. Scherm *Nieuw → Uit foto's*: 1+ foto's kiezen, één als receptfoto, tekst plakken (knop Plak = `navigator.clipboard.readText`).
+- `tools/maak_opdracht.py`: maakt en ondertekent de iOS-opdracht *Recepttekst* (foto's kiezen → tekst eruit → klembord). Uitvoer staat buiten deze repo (in de werkmap).
 - `js/kookboek.js`: afdrukversie (voorkant, inhoud, één recept per pagina) via `window.print()` + `@media print`.
 - `js/app.js`: schermen en hash-routes (`#/`, `#/r/<id>`, `#/r/<id>/koken`, `#/bewerk/<id|nieuw>`, `#/nieuw`, `#/boodschappen`, `#/meer`, `#/kookboek`, `#/instellen`).
 - `sw.js`: netwerk eerst, bij geen verbinding de bewaarde kopie. **Bij nieuwe of hernoemde bestanden de lijst `BESTANDEN` bijwerken en `CACHE` ophogen.** Verhoog ook `VERSIE` in `js/app.js`.
