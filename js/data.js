@@ -139,8 +139,9 @@ export async function bewaarRecept(invoer, opties = {}) {
   const oudeFoto = r.foto;
   if (opties.nieuweFoto) r.foto = `fotos/${r.id}-${willekeurig()}.jpg`;
   else if (opties.verwijderFoto) r.foto = '';
-  r.gewijzigd = new Date().toISOString();
-  if (nieuw) r.aangemaakt = r.gewijzigd;
+  const nu = new Date().toISOString();
+  if (!opties.behoudGewijzigd || !r.gewijzigd) r.gewijzigd = nu;
+  if (nieuw) r.aangemaakt = nu;
   const { id, ...opslag } = r;
   await gh.schrijf(async (map) => {
     if (!opties.forceer && opties.origineleSha && map[pad] && map[pad] !== opties.origineleSha) throw new gh.Conflict();
@@ -149,10 +150,34 @@ export async function bewaarRecept(invoer, opties = {}) {
     if (oudeFoto && oudeFoto !== r.foto) w.push({ pad: oudeFoto, inhoud: null });
     for (const p of opties.opruimen || []) if (p !== r.foto) w.push({ pad: p, inhoud: null });
     return w;
-  }, `${nieuw ? 'Nieuw recept' : 'Recept bijgewerkt'}: ${r.titel}`);
+  }, opties.bericht || `${nieuw ? 'Nieuw recept' : 'Recept bijgewerkt'}: ${r.titel}`);
   await synchroniseer();
   return r.id;
 }
+
+// Kleine kenmerken (favoriet, gekookt): meteen zichtbaar, daarna opslaan. Lukt dat niet, dan terugzetten.
+export async function wijzigKenmerk(id, wijzig, bericht) {
+  const item = staat.recepten.get(id);
+  if (!item) return;
+  const oud = item.data;
+  const nieuwR = structuredClone(oud);
+  wijzig(nieuwR);
+  item.data = nieuwR;
+  meld();
+  try {
+    await bewaarRecept(nieuwR, { forceer: true, behoudGewijzigd: true, bericht: `${bericht}: ${nieuwR.titel}` });
+  } catch (e) {
+    const nu = staat.recepten.get(id);
+    if (nu && nu.data === nieuwR) nu.data = oud;
+    meld();
+    throw e;
+  }
+}
+
+// datums (JJJJ-MM-DD) waarop een recept gekookt is, nieuwste eerst
+export const gekookt = (r) => [...(r?.gekookt || [])].sort().reverse();
+export const laatstGekookt = (r) => gekookt(r)[0] || '';
+export const vandaag = () => new Date().toLocaleDateString('sv-SE'); // JJJJ-MM-DD in eigen tijdzone
 
 export async function verwijderRecept(id) {
   const r = recept(id);

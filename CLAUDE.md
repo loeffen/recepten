@@ -24,6 +24,8 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
 - `js/bijsnijden.js`: venster om de receptfoto zelf bij te snijden (kader met hoeken).
 - `js/gebaren.js`: app-gevoel: terugvegen vanaf de linkerrand (alleen op het beginscherm; in Safari zelf doet de browser dat), omlaag trekken om te vernieuwen (lijst, boodschappen), en `tik()` voor een haptisch tikje via een verborgen `<input switch>` (iOS 18+, alleen direct na een aanraking). De lijst onthoudt de scrollpositie; nogmaals op de actieve tab tikken = naar boven.
 - `js/keuken.js`: SVG-tekening van een klassieke keuken (rek met gerei, plank met potten) voor de beginpagina; kleuren via CSS `.keuken`.
+- `js/timers.js`: kooktimers. Tijden in een stap ("20 minuten", "15-20 min", "een kwartier") worden tikbare knoppen (receptpagina en kookstand); de timers lopen door over schermen heen (balkje rechtsonder, bewaard in localStorage `recepten.timers`), piepen tot je ze wegtikt en houden het scherm aan (Wake Lock; de kookstand ook).
+- `js/tekeningen.js`: tekeningetje per categorie voor recepten zonder foto (zelfde stijl/klassen als `keuken.js`).
 - `js/kookboek.js`: afdrukversie (voorkant, inhoud, één recept per pagina) via `window.print()` + `@media print`.
 - `js/app.js`: schermen en hash-routes (`#/` beginpagina, `#/recepten` lijst, `#/r/<id>`, `#/r/<id>/koken`, `#/bewerk/<id|nieuw>`, `#/nieuw`, `#/boodschappen`, `#/meer`, `#/kookboek`, `#/instellen`).
 - `sw.js`: netwerk eerst, bij geen verbinding de bewaarde kopie. **Bij nieuwe of hernoemde bestanden de lijst `BESTANDEN` bijwerken en `CACHE` ophogen.** Verhoog ook `VERSIE` in `js/app.js`.
@@ -35,8 +37,10 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
   "bron": {"naam": "", "url": ""}, "beschrijving": "", "foto": "fotos/<id>-xxxx.jpg",
   "ingredienten": [{"kop": "Voor de saus"}, {"hoeveelheid": 200, "tot": null, "eenheid": "g", "naam": "bloem"}],
   "stappen": ["…", "Kopje:"], "notities": [{"tekst": "", "door": "", "datum": "ISO"}],
+  "favoriet": true, "gekookt": ["JJJJ-MM-DD"],
   "door": "", "aangemaakt": "ISO", "gewijzigd": "ISO" }
 ```
+`favoriet` en `gekookt` (datums, nieuwste eerst) zijn optioneel; wijzigen gaat via `data.wijzigKenmerk()` en laat `gewijzigd` staan.
 Categorieën: Voorgerecht, Hoofdgerecht, Bijgerecht, Soep, Salade, Nagerecht, Bakken, Ontbijt & lunch, Overig.
 
 ## Werkwijze

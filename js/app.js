@@ -11,8 +11,10 @@ import { bijsnijden } from './bijsnijden.js';
 import { maakKookboek } from './kookboek.js';
 import { terugVegen, trekVernieuw, tik } from './gebaren.js';
 import { KEUKEN_SVG } from './keuken.js';
+import { tekening } from './tekeningen.js';
+import { tijdenIn, tijdKnoppen, zetTimersOp, houdSchermAan, schermBlijftAan } from './timers.js';
 
-const VERSIE = '2.2.1';
+const VERSIE = '2.3.0';
 export const APPNAAM = 'Renée’s Kookboek';
 export const CATEGORIEEN = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Soep', 'Salade', 'Nagerecht', 'Bakken', 'Ontbijt & lunch', 'Overig'];
 
@@ -76,7 +78,22 @@ function laadFotos(root = inhoud) {
 
 function fotoBlok(r, klasse = '') {
   if (r.foto) return `<div class="foto ${klasse}"><img data-foto="${esc(r.foto)}" alt=""></div>`;
-  return `<div class="foto leeg ${klasse}"><span>${esc((r.titel || '?').trim()[0] || '?')}</span></div>`;
+  return `<div class="foto leeg ${klasse}">${tekening(r.categorie)}</div>`;
+}
+
+const HART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.2-4.4-9.3-9.1A5 5 0 0 1 12 6.2a5 5 0 0 1 9.3 4.7C19.2 15.6 12 20 12 20z"/></svg>';
+
+// "3 dagen geleden", "2 weken geleden" … voor laatst gekookt
+function geledenTekst(dag) {
+  if (!dag) return '';
+  const n = Math.round((new Date(data.vandaag() + 'T12:00') - new Date(dag + 'T12:00')) / 864e5);
+  if (n <= 0) return 'vandaag';
+  if (n === 1) return 'gisteren';
+  if (n < 14) return `${n} dagen geleden`;
+  if (n < 61) return `${Math.round(n / 7)} weken geleden`;
+  if (n < 365) return `${Math.floor(n / 30.4)} maanden geleden`;
+  const j = Math.floor(n / 365);
+  return `${j} jaar geleden`;
 }
 
 // De browser mag de verloopdatum van de sleutel niet uit GitHub lezen; die vullen we zelf in.
@@ -205,19 +222,26 @@ function groet() {
 
 let suggestieStap = 0; // "Andere suggestie" schuift door; zonder klikken elke dag een ander recept
 function suggestie(alle) {
+  const week = new Date(Date.now() - 7 * 864e5).toLocaleDateString('sv-SE');
+  const niet = alle.filter((r) => !(data.laatstGekookt(r) > week));
+  if (niet.length) alle = niet;
   if (!alle.length) return null;
   const d = new Date();
   const dag = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate();
   return alle[(dag * 7919 + suggestieStap) % alle.length];
 }
 
-function kaartHtml(r) {
+function kaartHtml(r, { gekookt = false } = {}) {
+  const onder = gekookt && data.laatstGekookt(r)
+    ? [`Gekookt ${geledenTekst(data.laatstGekookt(r))}`]
+    : [r.categorie, tijdTekst(r.tijd)];
   return `
     <a class="kaart" href="#/r/${encodeURIComponent(r.id)}">
       ${fotoBlok(r)}
+      ${r.favoriet ? `<span class="kaart-hart" aria-label="Favoriet">${HART}</span>` : ''}
       <div class="kaart-tekst">
         <h3>${esc(r.titel)}</h3>
-        <p>${[r.categorie, tijdTekst(r.tijd)].filter(Boolean).map(esc).join(' · ')}</p>
+        <p>${onder.filter(Boolean).map(esc).join(' · ')}</p>
       </div>
     </a>`;
 }
@@ -270,12 +294,20 @@ function schermStart() {
       <div class="rij"><a class="knop hoofd groot" href="#/nieuw">Eerste recept toevoegen</a></div>` : '';
 
     const nieuwste = [...alle].sort((a, b) => (b.aangemaakt || '').localeCompare(a.aangemaakt || '')).slice(0, 8);
+    const favorieten = alle.filter((r) => r.favoriet);
+    const tweeMaanden = new Date(Date.now() - 60 * 864e5).toLocaleDateString('sv-SE');
+    const langNiet = alle.filter((r) => data.laatstGekookt(r) && data.laatstGekookt(r) < tweeMaanden)
+      .sort((a, b) => data.laatstGekookt(a).localeCompare(data.laatstGekookt(b))).slice(0, 10);
     const soorten = CATEGORIEEN.map((c) => [c, alle.filter((r) => r.categorie === c).length]).filter(([, n]) => n);
-    $('#begin-meer').innerHTML = alle.length ? `
+    const rij = (titel, lijst, sort, opties) => `
       <section class="begin-sectie">
-        <div class="sectie-kop"><h2>Laatst toegevoegd</h2><a href="#/recepten" data-sort="nieuw">Alles</a></div>
-        <div class="rij-kaarten">${nieuwste.map(kaartHtml).join('')}</div>
-      </section>
+        <div class="sectie-kop"><h2>${titel}</h2><a href="#/recepten" data-sort="${sort}">Alles</a></div>
+        <div class="rij-kaarten">${lijst.map((r) => kaartHtml(r, opties)).join('')}</div>
+      </section>`;
+    $('#begin-meer').innerHTML = alle.length ? `
+      ${favorieten.length ? rij('Favorieten', favorieten, 'favoriet') : ''}
+      ${rij('Laatst toegevoegd', nieuwste, 'nieuw')}
+      ${langNiet.length ? rij('Al lang niet gemaakt', langNiet, 'langniet', { gekookt: true }) : ''}
       ${soorten.length ? `<section class="begin-sectie">
         <div class="sectie-kop"><h2>Wat wil je maken?</h2></div>
         <div class="soorten">${soorten.map(([c, n]) => `<button class="soort" data-soort="${esc(c)}"><b>${esc(c)}</b><span>${n} ${n === 1 ? 'recept' : 'recepten'}</span></button>`).join('')}</div>
@@ -290,7 +322,11 @@ function schermStart() {
     const soort = e.target.closest('[data-soort]');
     if (soort) { Object.assign(filter, { cat: soort.dataset.soort, tag: '', zoek: '' }); lijstY = 0; location.hash = '#/recepten'; return; }
     const alles = e.target.closest('[data-sort]');
-    if (alles) { Object.assign(filter, { cat: '', tag: '', zoek: '', sort: alles.dataset.sort }); lijstY = 0; }
+    if (alles) {
+      const sort = alles.dataset.sort;
+      Object.assign(filter, { cat: '', tag: '', zoek: '', fav: sort === 'favoriet', sort: sort === 'favoriet' ? 'naam' : sort });
+      lijstY = 0;
+    }
   };
   teken();
   opruimen.push(data.opWijziging(teken));
@@ -314,7 +350,9 @@ function schermLijst() {
       <input type="search" id="zoek" placeholder="Zoek recept, ingrediënt of tag" value="${esc(filter.zoek)}" enterkeyhint="search">
       <select id="sort" aria-label="Sorteren">
         <option value="naam">A–Z</option>
-        <option value="nieuw">Nieuwste</option>
+        <option value="nieuw">Nieuw toegevoegd</option>
+        <option value="gekookt">Laatst gekookt</option>
+        <option value="langniet">Al lang niet gemaakt</option>
         <option value="gewijzigd">Laatst gewijzigd</option>
       </select>
     </div>
@@ -336,6 +374,7 @@ function schermLijst() {
     if (c) { filter.cat = filter.cat === c.dataset.cat ? '' : c.dataset.cat; teken(); }
     const t = e.target.closest('[data-tag]');
     if (t) { filter.tag = filter.tag === t.dataset.tag ? '' : t.dataset.tag; teken(); }
+    if (e.target.closest('[data-fav]')) { filter.fav = !filter.fav; teken(); }
   };
   teken();
   opruimen.push(data.opWijziging(teken));
@@ -357,13 +396,21 @@ function tekenLijst() {
   let lijst = alle.filter((r) =>
     (!filter.cat || r.categorie === filter.cat) &&
     (!filter.tag || (r.tags || []).includes(filter.tag)) &&
+    (!filter.fav || r.favoriet) &&
     termen.every((t) => zoekTekst(r).includes(t)));
   if (filter.sort === 'nieuw') lijst.sort((a, b) => (b.aangemaakt || '').localeCompare(a.aangemaakt || ''));
   if (filter.sort === 'gewijzigd') lijst.sort((a, b) => (b.gewijzigd || '').localeCompare(a.gewijzigd || ''));
+  // laatst gekookt bovenaan; nooit gekookt onderaan (A–Z)
+  if (filter.sort === 'gekookt') lijst.sort((a, b) => data.laatstGekookt(b).localeCompare(data.laatstGekookt(a)));
+  // al lang niet gemaakt: eerst wat het langst geleden is, dan wat nog nooit gemaakt is
+  if (filter.sort === 'langniet') lijst.sort((a, b) => (data.laatstGekookt(a) || '9').localeCompare(data.laatstGekookt(b) || '9'));
+  const metGekookt = filter.sort === 'gekookt' || filter.sort === 'langniet';
 
   const cats = CATEGORIEEN.filter((c) => alle.some((r) => r.categorie === c));
   const tags = [...new Set(alle.flatMap((r) => r.tags || []))].sort((a, b) => a.localeCompare(b, 'nl'));
+  const favs = alle.some((r) => r.favoriet);
   $('#filters').innerHTML =
+    (favs || filter.fav ? `<button class="chip fav ${filter.fav ? 'aan' : ''}" data-fav>${HART} Favorieten</button>` : '') +
     cats.map((c) => `<button class="chip ${filter.cat === c ? 'aan' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('') +
     (tags.length && cats.length ? '<span class="scheiding"></span>' : '') +
     tags.map((t) => `<button class="chip tag ${filter.tag === t ? 'aan' : ''}" data-tag="${esc(t)}">#${esc(t)}</button>`).join('');
@@ -387,15 +434,8 @@ function tekenLijst() {
         </div>`;
     return;
   }
-  if (!lijst.length) { el.innerHTML = '<p class="leeg-tekst">Niets gevonden.</p>'; return; }
-  el.innerHTML = lijst.map((r) => `
-    <a class="kaart" href="#/r/${encodeURIComponent(r.id)}">
-      ${fotoBlok(r)}
-      <div class="kaart-tekst">
-        <h3>${esc(r.titel)}</h3>
-        <p>${[r.categorie, tijdTekst(r.tijd)].filter(Boolean).map(esc).join(' · ')}</p>
-      </div>
-    </a>`).join('');
+  if (!lijst.length) { el.innerHTML = `<p class="leeg-tekst">${filter.fav && !favs ? 'Nog geen favorieten. Tik in een recept op het hartje.' : 'Niets gevonden.'}</p>`; return; }
+  el.innerHTML = lijst.map((r) => kaartHtml(r, { gekookt: metGekookt })).join('');
   laadFotos(el);
 }
 
@@ -413,11 +453,11 @@ function ingredientenHtml(r, factor, afvinkbaar = false) {
   }).join('');
 }
 
-function stappenHtml(r) {
+function stappenHtml(r, timers = false) {
   let n = 0;
   return (r.stappen || []).map((s) => /:$/.test(s) && s.length < 60
     ? `<li class="kop">${esc(s.replace(/:$/, ''))}</li>`
-    : `<li><span class="nr">${++n}</span><p>${esc(bijElkaar(s))}</p></li>`).join('');
+    : `<li><span class="nr">${++n}</span><p>${timers ? tijdKnoppen(esc(bijElkaar(s)), r.titel) : esc(bijElkaar(s))}</p></li>`).join('');
 }
 
 function personenKnop(r, p) {
@@ -440,20 +480,24 @@ function schermRecept(id) {
     const { p, factor } = factorVoor(r);
     zetKop({
       titel: '', terug: herkomst,
-      acties: `<a class="knop" href="#/bewerk/${encodeURIComponent(id)}">Bewerken</a>`,
+      acties: `<button class="knop rond hart ${r.favoriet ? 'aan' : ''}" data-actie="favoriet" aria-pressed="${!!r.favoriet}" aria-label="${r.favoriet ? 'Geen favoriet meer' : 'Favoriet maken'}">${HART}</button>
+        <a class="knop" href="#/bewerk/${encodeURIComponent(id)}">Bewerken</a>`,
     });
+    const keren = data.gekookt(r);
+    const vandaagGekookt = keren[0] === data.vandaag();
     const bron = r.bron?.url
       ? `<a href="${esc(r.bron.url)}" target="_blank" rel="noopener">${esc(r.bron.naam || 'Bron')}</a>`
       : esc(r.bron?.naam || '');
     const kenmerk = (icoon, tekst) => `<span class="kenmerk">${icoon}${tekst}</span>`;
     const ICOON = {
       tijd: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
+      gekookt: '<svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2z"/><path d="M9 4c0 2 2 2 2 4M13 4c0 2 2 2 2 4"/></svg>',
       bron: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>',
     };
     inhoud.innerHTML = `
       <article class="recept">
-        <header class="recept-held ${r.foto ? 'met-foto' : ''}">
-          ${r.foto ? `<div class="foto held-foto"><img data-foto="${esc(r.foto)}" alt=""></div>` : ''}
+        <header class="recept-held met-foto">
+          ${fotoBlok(r, 'held-foto')}
           <div class="held-tekst">
             ${r.categorie ? `<p class="bovenschrift">${esc(r.categorie)}</p>` : ''}
             <h1>${esc(r.titel)}</h1>
@@ -461,6 +505,7 @@ function schermRecept(id) {
             <div class="kenmerken">
               ${r.tijd ? kenmerk(ICOON.tijd, esc(tijdTekst(r.tijd))) : ''}
               ${bron ? kenmerk(ICOON.bron, bron) : ''}
+              ${keren.length ? kenmerk(ICOON.gekookt, `${keren.length}× gekookt, laatst ${esc(geledenTekst(keren[0]))}`) : ''}
             </div>
             ${r.tags?.length ? `<p class="chips">${r.tags.map((t) => `<span class="chip tag">#${esc(t)}</span>`).join('')}</p>` : ''}
             <div class="knoppen">
@@ -468,6 +513,8 @@ function schermRecept(id) {
                 <svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2z"/><path d="M9 4c0 2 2 2 2 4M13 4c0 2 2 2 2 4"/></svg> Gaan koken</a>
               <button class="knop groot" data-actie="boodschappen">
                 <svg viewBox="0 0 24 24"><path d="M4 5h2l2 11h10l2-8H7"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="16.5" cy="19.5" r="1.3"/></svg> Op de boodschappenlijst</button>
+              <button class="knop groot gekookt-knop ${vandaagGekookt ? 'aan' : ''}" data-actie="gekookt" aria-pressed="${vandaagGekookt}">
+                <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> ${vandaagGekookt ? 'Vandaag gekookt' : 'Gekookt'}</button>
             </div>
           </div>
         </header>
@@ -478,7 +525,7 @@ function schermRecept(id) {
           </section>
           <section class="bereiding">
             <h2>Bereiding</h2>
-            <ol class="stappen">${stappenHtml(r) || '<li class="zacht">Nog geen bereiding.</li>'}</ol>
+            <ol class="stappen">${stappenHtml(r, true) || '<li class="zacht">Nog geen bereiding.</li>'}</ol>
           </section>
         </div>
         <section class="notities">
@@ -500,10 +547,34 @@ function schermRecept(id) {
   teken();
   opruimen.push(data.opWijziging(() => { if (!document.activeElement?.matches('textarea')) teken(); }));
 
+  const kenmerkActie = async (a) => {
+    const r = data.recept(id);
+    if (!r) return;
+    try {
+      if (a === 'favoriet') {
+        const aan = !r.favoriet;
+        tik();
+        await data.wijzigKenmerk(id, (x) => { if (aan) x.favoriet = true; else delete x.favoriet; }, aan ? 'Favoriet' : 'Geen favoriet meer');
+      }
+      if (a === 'gekookt') {
+        const dag = data.vandaag();
+        const al = data.gekookt(r)[0] === dag;
+        if (al && !confirm('“Vandaag gekookt” weer weghalen?')) return;
+        tik();
+        await data.wijzigKenmerk(id, (x) => {
+          x.gekookt = al ? data.gekookt(x).filter((d) => d !== dag) : [dag, ...data.gekookt(x)];
+          if (!x.gekookt.length) delete x.gekookt;
+        }, al ? 'Gekookt weggehaald' : 'Gekookt');
+        if (!al) meld('Fijn! Bewaard dat je dit vandaag gekookt hebt');
+      }
+    } catch (err) { meld(navigator.onLine ? err.message : 'Geen verbinding: probeer het straks nog eens', true); }
+  };
+  kop.onclick = (e) => { if (e.target.closest('[data-actie=favoriet]')) kenmerkActie('favoriet'); };
   inhoud.onclick = async (e) => {
     const a = e.target.closest('[data-actie]')?.dataset.actie;
     const r = data.recept(id);
     if (!a || !r) return;
+    if (a === 'gekookt') return kenmerkActie(a);
     if (a === 'min' || a === 'plus') {
       const { p } = factorVoor(r);
       personenKeuze.set(id, Math.max(1, p + (a === 'plus' ? 1 : -1)));
@@ -574,33 +645,14 @@ async function schermKookstand(id) {
   const stappen = (r.stappen || []).filter((s) => !(/:$/.test(s) && s.length < 60));
   const afgevinkt = new Set();
   let toonIng = false;
-  const timers = [];
 
-  // scherm aan houden
-  let wakeLock = null;
-  const vraagWakeLock = async () => {
-    try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { wakeLock = null; }
-    const s = $('.wake');
-    if (s) s.textContent = wakeLock ? 'Scherm blijft aan' : '';
-  };
-  const zichtbaar = () => { if (document.visibilityState === 'visible') vraagWakeLock(); };
-  document.addEventListener('visibilitychange', zichtbaar);
-  opruimen.push(() => { document.removeEventListener('visibilitychange', zichtbaar); wakeLock?.release?.(); });
-
-  const tijdenIn = (tekst) => {
-    const uit = [];
-    const re = /(\d+(?:[.,]5)?|een half|half|een|anderhalf)\s*(?:(?:-|–|tot|à)\s*(\d+)\s*)?(minuten|minuut|min\b|uur|uren|kwartier|seconden)/gi;
-    let m;
-    while ((m = re.exec(tekst))) {
-      const woorden = { 'een half': 0.5, half: 0.5, een: 1, anderhalf: 1.5 };
-      let n = woorden[m[1].toLowerCase()] ?? parseFloat(m[1].replace(',', '.'));
-      if (m[2]) n = +m[2];
-      const eenheid = m[3].toLowerCase();
-      const sec = eenheid.startsWith('uur') || eenheid === 'uren' ? n * 3600 : eenheid === 'kwartier' ? n * 900 : eenheid === 'seconden' ? n : n * 60;
-      if (sec > 0 && sec <= 6 * 3600) uit.push({ sec, label: m[0] });
-    }
-    return uit;
-  };
+  // scherm aan houden zolang je kookt
+  houdSchermAan('kookstand', true);
+  opruimen.push(() => houdSchermAan('kookstand', false));
+  const schermAan = () => { const w = $('.wake'); if (w) w.textContent = schermBlijftAan() ? 'Scherm blijft aan' : ''; };
+  document.addEventListener('schermaan', schermAan);
+  opruimen.push(() => document.removeEventListener('schermaan', schermAan));
+  const laatste = () => stap >= stappen.length - 1;
 
   const teken = () => {
     const { p, factor } = factorVoor(r);
@@ -621,47 +673,19 @@ async function schermKookstand(id) {
           <section class="koken-stap">
             <p class="stapnr">Stap ${stappen.length ? stap + 1 : 0} van ${stappen.length}</p>
             <p class="staptekst ${tekst.length > 260 ? 'lang' : ''}">${esc(bijElkaar(tekst))}</p>
-            <div class="timer-knoppen">${tijdenIn(tekst).map((t) => `<button class="knop" data-timer="${t.sec}" data-label="${esc(t.label)}">⏱ ${esc(t.label)}</button>`).join('')}</div>
-            <div class="timers"></div>
+            <div class="timer-knoppen">${tijdenIn(tekst).map((t) => `<button class="knop" data-timer="${t.sec}" data-label="${esc(t.label)}" data-titel="${esc(r.titel)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg> Timer ${esc(t.label)}</button>`).join('')}</div>
           </section>
         </div>
         <div class="koken-nav">
           <button class="knop groot" data-actie="vorige" ${stap === 0 ? 'disabled' : ''}>‹ Vorige</button>
           <div class="puntjes">${stappen.map((_, i) => `<span class="${i === stap ? 'aan' : i < stap ? 'klaar' : ''}"></span>`).join('')}</div>
-          <button class="knop hoofd groot" data-actie="volgende" ${stap >= stappen.length - 1 ? 'disabled' : ''}>Volgende ›</button>
+          ${laatste() ? `<button class="knop hoofd groot" data-actie="klaar">${data.gekookt(r)[0] === data.vandaag() ? 'Klaar' : 'Klaar, gekookt!'}</button>`
+            : '<button class="knop hoofd groot" data-actie="volgende">Volgende ›</button>'}
         </div>
       </div>`;
     $$('[data-ing]').forEach((li) => li.classList.toggle('af', afgevinkt.has(li.dataset.ing)));
-    $('.wake').textContent = wakeLock && !wakeLock.released ? 'Scherm blijft aan' : '';
-    tekenTimers();
+    schermAan();
   };
-
-  const tekenTimers = () => {
-    const el = $('.timers');
-    if (!el) return;
-    el.innerHTML = timers.map((t, i) => {
-      const rest = Math.max(0, Math.round((t.eind - Date.now()) / 1000));
-      const mm = Math.floor(rest / 60), ss = String(rest % 60).padStart(2, '0');
-      return `<div class="timer ${rest === 0 ? 'af' : ''}"><span>${esc(t.label)}</span><b>${rest === 0 ? 'Klaar!' : `${mm}:${ss}`}</b><button class="knop klein licht" data-stop="${i}">✕</button></div>`;
-    }).join('');
-  };
-  let audio;
-  const piep = () => {
-    try {
-      audio ||= new AudioContext();
-      for (let i = 0; i < 3; i++) {
-        const o = audio.createOscillator(), g = audio.createGain();
-        o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
-        g.gain.setValueAtTime(0.3, audio.currentTime + i * 0.4);
-        o.start(audio.currentTime + i * 0.4); o.stop(audio.currentTime + i * 0.4 + 0.25);
-      }
-    } catch { /* geen geluid mogelijk */ }
-  };
-  const tik = setInterval(() => {
-    for (const t of timers) if (!t.gemeld && t.eind <= Date.now()) { t.gemeld = true; piep(); meld(`Timer klaar: ${t.label}`); }
-    if (timers.length) tekenTimers();
-  }, 1000);
-  opruimen.push(() => clearInterval(tik));
 
   const naar = (n) => { stap = Math.max(0, Math.min(stappen.length - 1, n)); teken(); };
   inhoud.onclick = (e) => {
@@ -672,14 +696,16 @@ async function schermKookstand(id) {
     if (a === 'min' || a === 'plus') { const { p } = factorVoor(r); personenKeuze.set(id, Math.max(1, p + (a === 'plus' ? 1 : -1))); teken(); }
     const li = e.target.closest('[data-ing]');
     if (li) { afgevinkt.has(li.dataset.ing) ? afgevinkt.delete(li.dataset.ing) : afgevinkt.add(li.dataset.ing); li.classList.toggle('af'); }
-    const t = e.target.closest('[data-timer]');
-    if (t) {
-      audio ||= new (window.AudioContext || window.webkitAudioContext)();
-      timers.push({ eind: Date.now() + t.dataset.timer * 1000, label: t.dataset.label });
-      tekenTimers();
+    if (a === 'klaar') {
+      const dag = data.vandaag();
+      if (data.gekookt(r)[0] !== dag) {
+        data.wijzigKenmerk(id, (x) => { x.gekookt = [dag, ...data.gekookt(x)]; }, 'Gekookt')
+          .then(() => meld('Eet smakelijk! Bewaard dat je dit vandaag gekookt hebt'))
+          .catch(() => meld('Niet bewaard (geen verbinding). Tik later in het recept op “Gekookt”.', true));
+      }
+      location.hash = '#/r/' + encodeURIComponent(id);
+      return;
     }
-    const s = e.target.closest('[data-stop]');
-    if (s) { timers.splice(+s.dataset.stop, 1); tekenTimers(); }
     const vlak = e.target.closest('.koken-stap');
     if (vlak && !e.target.closest('button')) naar(stap + 1); // tik op de staptekst = volgende
   };
@@ -705,7 +731,6 @@ async function schermKookstand(id) {
 
   kop.innerHTML = '';
   teken();
-  await vraagWakeLock();
 }
 
 // ---------- nieuw recept ----------
@@ -1203,6 +1228,7 @@ async function start() {
     const a = e.target.closest('a.actief');
     if (a && (location.hash || '#/') === a.getAttribute('href') && window.scrollY > 0) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   });
+  zetTimersOp();
   await data.laadLokaal().catch(() => {});
   telBoodschappen();
   toon();

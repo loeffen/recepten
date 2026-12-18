@@ -331,10 +331,6 @@ body.kookstand-aan #inhoud { max-width: none; padding: 0; }
 .ing-lijst.groot li { font-size: 20px; padding: 12px 0; cursor: pointer; }
 .ing-lijst li.af { opacity: .4; text-decoration: line-through; }
 .timer-knoppen { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
-.timers { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-.timer { display: flex; align-items: center; gap: 12px; background: var(--accent-zacht); border-radius: 12px; padding: 8px 8px 8px 14px; font-size: 18px; }
-.timer b { font-variant-numeric: tabular-nums; font-size: 24px; }
-.timer.af { background: var(--warm); color: #fff; animation: knipper 1s infinite; }
 @keyframes knipper { 50% { opacity: .6; } }
 .koken-nav { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--lijn); }
 .koken-nav .knop { flex: none; min-width: 140px; }
@@ -584,4 +580,79 @@ body[data-scherm=start] #kop { min-height: 0; padding-bottom: 0; }
   .soort { flex-direction: column; align-items: flex-start; text-align: left; justify-content: center; gap: 2px; padding: 10px 14px; font-size: 1rem; }
   .soort b { overflow-wrap: anywhere; }
   .soort span { background: none; padding: 0; font-size: 13px; }
+}
+/* ---------- 2.3: timers, favorieten, gekookt, tekeningen ---------- */
+#timers {
+  position: fixed; z-index: 40; right: max(12px, env(safe-area-inset-right));
+  bottom: calc(var(--tabs) + env(safe-area-inset-bottom) + 12px);
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: calc(100vw - 24px);
+  transition: translate .25s;
+}
+@media (min-width: 900px) { #timers { bottom: 20px; right: 24px; } }
+body:has(#melding.zichtbaar) #timers { translate: 0 -64px; }
+body.kookstand-aan #timers { bottom: auto; top: calc(env(safe-area-inset-top) + 70px); translate: none; }
+.timer {
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 6px 8px 6px 16px;
+  border: 1px solid var(--lijn); border-radius: 16px; background: var(--vlak); color: var(--tekst);
+  box-shadow: 0 6px 24px rgb(60 40 20 / 18%); font: 15px var(--sans); cursor: pointer; text-align: left;
+}
+.timer::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent);
+  transform-origin: left; transform: scaleX(var(--deel, 0)); transition: transform 1s linear;
+}
+.timer-tekst { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.timer-tekst small { color: var(--zacht); font-size: 12px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timer b { font: 600 24px var(--sans); font-variant-numeric: tabular-nums; min-width: 66px; text-align: right; }
+.timer i { font-style: normal; color: var(--zacht); font-size: 14px; width: 26px; text-align: center; }
+.timer.af { background: var(--warm); border-color: var(--warm); color: #fff; animation: knipper 1s infinite; }
+.timer.af small, .timer.af i { color: #fff; }
+.timer.af::after { display: none; }
+
+/* tikbare tijd in een stap */
+button.tijd {
+  display: inline-flex; align-items: center; gap: 3px; padding: 0 8px 0 5px; margin: 0 1px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 999px;
+  background: var(--accent-zacht); color: inherit; font: inherit; line-height: 1.4; cursor: pointer;
+  -webkit-user-select: none; user-select: none;
+}
+button.tijd svg { width: 15px; height: 15px; color: var(--accent); }
+button.tijd.gestart, .timer-knoppen .knop.gestart { background: var(--accent); border-color: var(--accent); color: var(--accent-tekst); }
+button.tijd.gestart svg { color: inherit; }
+.timer-knoppen .knop svg { color: var(--accent); }
+
+/* favorieten */
+.knop.hart svg { width: 24px; height: 24px; }
+.knop.hart.aan { color: var(--warm); }
+.knop.hart.aan svg { fill: currentColor; animation: klop .35s; }
+@keyframes klop { 50% { transform: scale(1.25); } }
+.kaart { position: relative; }
+.kaart-hart {
+  position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--warm);
+  background: color-mix(in srgb, var(--vlak) 88%, transparent); box-shadow: var(--schaduw);
+}
+.kaart-hart svg { width: 18px; height: 18px; fill: currentColor; }
+.chip.fav { display: inline-flex; align-items: center; gap: 6px; }
+.chip.fav svg { width: 16px; height: 16px; color: var(--warm); fill: currentColor; }
+.chip.fav.aan svg { color: inherit; }
+
+/* gekookt */
+.gekookt-knop.aan { background: var(--accent-zacht); border-color: var(--accent); color: var(--accent); }
+
+/* tekening voor recepten zonder foto */
+.foto.leeg { background: radial-gradient(circle at 50% 45%, var(--vlak) 0, var(--vlak2) 78%); }
+.foto.leeg .tekening { width: 74%; max-width: 320px; height: auto; margin: 0; }
+.tekening .s { fill: var(--lijn); stroke: none; opacity: .8; }
+/* timers niet over de laatste regels van een pagina heen */
+body:has(#timers:not([hidden])) #pagina { padding-bottom: calc(var(--tabs) + env(safe-area-inset-bottom) + 96px); }
+@media (min-width: 900px) { body:has(#timers:not([hidden])) #pagina { padding-bottom: 110px; } }
+@media (max-width: 600px) {
+  #timers { flex-direction: row-reverse; flex-wrap: wrap-reverse; justify-content: flex-start; left: 12px; }
+  #timers { gap: 6px; }
+  .timer { min-height: 46px; gap: 6px; padding: 4px 2px 4px 10px; border-radius: 14px; }
+  .timer-tekst small { display: none; }
+  .timer-tekst span { max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .timer b { font-size: 19px; min-width: 50px; }
+  .timer i { width: 22px; font-size: 13px; }
 }
