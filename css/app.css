@@ -656,3 +656,30 @@ body:has(#timers:not([hidden])) #pagina { padding-bottom: calc(var(--tabs) + env
   .timer b { font-size: 19px; min-width: 50px; }
   .timer i { width: 22px; font-size: 13px; }
 }
+
+/* ---------- 2.4: rustiger filters ---------- */
+.filterrij { margin-bottom: 12px; }
+.chip.meer { display: inline-flex; align-items: center; gap: 4px; color: var(--zacht); }
+.chip.meer svg { width: 16px; height: 16px; transition: transform .2s; }
+.chip.meer.open { color: var(--tekst); border-color: var(--zacht); }
+.chip.meer.open svg { transform: rotate(180deg); }
+.chip small { font-size: 12px; opacity: .65; margin-left: 2px; }
+.meer-filters { background: var(--vlak2); border-radius: 16px; padding: 10px 14px 4px; margin: 0 0 14px; animation: uitklap .2s ease-out; }
+.meer-filters > p { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+.meer-filters .chips { margin-bottom: 8px; }
+@keyframes uitklap { from { opacity: 0; transform: translateY(-6px); } }
+.resultaat { display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; color: var(--zacht); font-size: 15px; }
+.resultaat .knop { font-size: 15px; color: var(--accent); }
+/* iPhone: soorten op één rij om doorheen te vegen */
+@media (max-width: 700px) {
+  .filterrij {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    margin-left: calc(-1 * max(16px, env(safe-area-inset-left))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right)));
+    padding: 0 max(16px, env(safe-area-inset-right)) 2px max(16px, env(safe-area-inset-left));
+  }
+  .filterrij::-webkit-scrollbar { display: none; }
+  .filterrij .chip { flex: none; }
+  .filterrij .chip.meer { order: -2; }
+  .filterrij .chip.aan { order: -1; }
+  .zoekbalk select { max-width: 42%; }
+}

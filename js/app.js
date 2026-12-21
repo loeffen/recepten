@@ -14,7 +14,7 @@ import { KEUKEN_SVG } from './keuken.js';
 import { tekening } from './tekeningen.js';
 import { tijdenIn, tijdKnoppen, zetTimersOp, houdSchermAan, schermBlijftAan } from './timers.js';
 
-const VERSIE = '2.3.0';
+const VERSIE = '2.4.0';
 export const APPNAAM = 'Renée’s Kookboek';
 export const CATEGORIEEN = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Soep', 'Salade', 'Nagerecht', 'Bakken', 'Ontbijt & lunch', 'Overig'];
 
@@ -356,7 +356,9 @@ function schermLijst() {
         <option value="gewijzigd">Laatst gewijzigd</option>
       </select>
     </div>
-    <div id="filters" class="chips"></div>
+    <div id="filters" class="chips filterrij"></div>
+    <div id="meer-filters"></div>
+    <p id="resultaat" class="resultaat" hidden></p>
     <div id="lijst" class="raster"></div>`;
   $('#sort').value = filter.sort;
   const teken = () => tekenLijst();
@@ -375,6 +377,12 @@ function schermLijst() {
     const t = e.target.closest('[data-tag]');
     if (t) { filter.tag = filter.tag === t.dataset.tag ? '' : t.dataset.tag; teken(); }
     if (e.target.closest('[data-fav]')) { filter.fav = !filter.fav; teken(); }
+    if (e.target.closest('[data-meer]')) { filter.meer = !filter.meer; tik(); teken(); }
+    if (e.target.closest('[data-wis]')) {
+      Object.assign(filter, { zoek: '', cat: '', tag: '', fav: false, meer: false });
+      $('#zoek').value = '';
+      teken();
+    }
   };
   teken();
   opruimen.push(data.opWijziging(teken));
@@ -407,13 +415,23 @@ function tekenLijst() {
   const metGekookt = filter.sort === 'gekookt' || filter.sort === 'langniet';
 
   const cats = CATEGORIEEN.filter((c) => alle.some((r) => r.categorie === c));
-  const tags = [...new Set(alle.flatMap((r) => r.tags || []))].sort((a, b) => a.localeCompare(b, 'nl'));
+  // tags (met aantallen) staan rustig achter "Meer filters"; soorten en favorieten blijven in beeld
+  const tagTelling = new Map();
+  for (const r of alle) for (const t of r.tags || []) tagTelling.set(t, (tagTelling.get(t) || 0) + 1);
+  const tags = [...tagTelling.keys()].sort((a, b) => a.localeCompare(b, 'nl'));
   const favs = alle.some((r) => r.favoriet);
+  const tagChip = (t, tel = false) => `<button class="chip tag ${filter.tag === t ? 'aan' : ''}" data-tag="${esc(t)}">#${esc(t)}${tel ? ` <small>${tagTelling.get(t) || 0}</small>` : ''}</button>`;
   $('#filters').innerHTML =
     (favs || filter.fav ? `<button class="chip fav ${filter.fav ? 'aan' : ''}" data-fav>${HART} Favorieten</button>` : '') +
     cats.map((c) => `<button class="chip ${filter.cat === c ? 'aan' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('') +
-    (tags.length && cats.length ? '<span class="scheiding"></span>' : '') +
-    tags.map((t) => `<button class="chip tag ${filter.tag === t ? 'aan' : ''}" data-tag="${esc(t)}">#${esc(t)}</button>`).join('');
+    (filter.tag && !filter.meer ? tagChip(filter.tag) : '') +
+    (tags.length ? `<button class="chip meer ${filter.meer ? 'open' : ''}" data-meer aria-expanded="${!!filter.meer}">Meer filters<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : '');
+  $('#meer-filters').innerHTML = filter.meer && tags.length
+    ? `<div class="meer-filters"><p class="zacht">Kenmerken</p><div class="chips">${tags.map((t) => tagChip(t, true)).join('')}</div></div>` : '';
+  const actief = filter.zoek.trim() || filter.cat || filter.tag || filter.fav;
+  const res = $('#resultaat');
+  res.hidden = !actief || !alle.length;
+  res.innerHTML = actief ? `${lijst.length} van ${alle.length} recepten <button class="knop klein licht" data-wis>Wis filters</button>` : '';
 
   const verval = vervaldatum();
   const dagen = verval ? Math.round((verval - new Date()) / 864e5) : null;
