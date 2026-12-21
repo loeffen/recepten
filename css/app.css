@@ -683,3 +683,23 @@ body:has(#timers:not([hidden])) #pagina { padding-bottom: calc(var(--tabs) + env
   .filterrij .chip.aan { order: -1; }
   .zoekbalk select { max-width: 42%; }
 }
+
+/* ---------- 2.5: voedingswaarde ---------- */
+.voeding { border-top: 1px solid var(--lijn); margin-top: 14px; padding: 14px 0 6px; }
+.voeding h3 { margin: 0 0 10px; font-size: 17px; }
+.voeding h3 span { font-weight: 400; color: var(--zacht); font-family: inherit; font-size: 15px; }
+.voeding-rij { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.voeding-rij > div { background: var(--vlak2); border-radius: 14px; padding: 9px 6px 8px; text-align: center; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.voeding-rij b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.voeding-rij b small { font-size: 13px; font-weight: 500; }
+.voeding-rij span { font-size: 12.5px; color: var(--zacht); overflow: hidden; text-overflow: ellipsis; }
+.voeding-rij .voeding-kcal { background: color-mix(in srgb, var(--accent) 14%, var(--vlak2)); }
+.voeding p { margin: 8px 0 0; font-size: 13px; }
+.voeding { container-type: inline-size; }
+@container (max-width: 380px) {
+  .voeding-rij { grid-template-columns: repeat(2, 1fr); }
+}
+.voeding-velden { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.voeding-velden legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 15px; }
+.voeding-velden label { font-size: 13px; }
+@media (max-width: 500px) { .voeding-velden { grid-template-columns: repeat(2, 1fr); } }

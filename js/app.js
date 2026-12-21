@@ -14,7 +14,7 @@ import { KEUKEN_SVG } from './keuken.js';
 import { tekening } from './tekeningen.js';
 import { tijdenIn, tijdKnoppen, zetTimersOp, houdSchermAan, schermBlijftAan } from './timers.js';
 
-const VERSIE = '2.4.0';
+const VERSIE = '2.5.0';
 export const APPNAAM = 'Renée’s Kookboek';
 export const CATEGORIEEN = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Soep', 'Salade', 'Nagerecht', 'Bakken', 'Ontbijt & lunch', 'Overig'];
 
@@ -478,6 +478,23 @@ function stappenHtml(r, timers = false) {
     : `<li><span class="nr">${++n}</span><p>${timers ? tijdKnoppen(esc(bijElkaar(s)), r.titel) : esc(bijElkaar(s))}</p></li>`).join('');
 }
 
+// ---------- voedingswaarde ----------
+const VOEDING = [['kcal', 'kcal', ''], ['eiwit', 'eiwit', 'g'], ['koolhydraten', 'koolhydraten', 'g'], ['vet', 'vet', 'g']];
+const getal = (n) => (n == null || n === '' ? '' : String(Math.round(n * 10) / 10).replace('.', ','));
+function heeftVoeding(r) { return !!(r.voeding && VOEDING.some(([k]) => r.voeding[k] != null)); }
+function voedingPer(r) { return r.voeding?.per || 'persoon'; }
+function voedingHtml(r) {
+  if (!heeftVoeding(r)) return '';
+  const v = r.voeding;
+  const bron = { recept: 'Volgens het recept', verpakking: 'Volgens de verpakking', geschat: 'Geschat uit de ingrediënten', deels: 'Deels volgens het recept, deels geschat' }[v.bron] || '';
+  return `<section class="voeding" aria-label="Voedingswaarde">
+    <h3>Voedingswaarde <span>per ${esc(voedingPer(r))}</span></h3>
+    <div class="voeding-rij">${VOEDING.filter(([k]) => v[k] != null).map(([k, naam, eenheid]) =>
+      `<div class="voeding-${k}"><b>${getal(v[k])}${eenheid ? `<small> ${eenheid}</small>` : ''}</b><span>${naam}</span></div>`).join('')}</div>
+    ${bron ? `<p class="zacht">${bron}${v.bron === 'geschat' || v.bron === 'deels' ? ', dus bij benadering' : ''}.</p>` : ''}
+  </section>`;
+}
+
 function personenKnop(r, p) {
   if (!r.personen) return '';
   return `<div class="stapper" aria-label="Aantal personen">
@@ -510,6 +527,7 @@ function schermRecept(id) {
     const ICOON = {
       tijd: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
       gekookt: '<svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2z"/><path d="M9 4c0 2 2 2 2 4M13 4c0 2 2 2 2 4"/></svg>',
+      kcal: '<svg viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 6 5 10.5A5 5 0 0 1 7 13.5C7 11 8.5 9.5 9.5 8c.3 1.8 1.2 2.8 2.2 3.2C11.2 8.5 11.3 5.5 12 3z"/></svg>',
       bron: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>',
     };
     inhoud.innerHTML = `
@@ -522,6 +540,7 @@ function schermRecept(id) {
             ${r.beschrijving ? `<p class="beschrijving">${esc(r.beschrijving)}</p>` : ''}
             <div class="kenmerken">
               ${r.tijd ? kenmerk(ICOON.tijd, esc(tijdTekst(r.tijd))) : ''}
+              ${r.voeding?.kcal ? kenmerk(ICOON.kcal, `${r.voeding.bron === 'geschat' ? 'ca. ' : ''}${getal(r.voeding.kcal)} kcal${voedingPer(r) === 'persoon' ? ' p.p.' : ` per ${esc(voedingPer(r))}`}`) : ''}
               ${bron ? kenmerk(ICOON.bron, bron) : ''}
               ${keren.length ? kenmerk(ICOON.gekookt, `${keren.length}× gekookt, laatst ${esc(geledenTekst(keren[0]))}`) : ''}
             </div>
@@ -540,6 +559,7 @@ function schermRecept(id) {
           <section class="ingredienten papier">
             <div class="sectie-kop"><h2>Ingrediënten</h2>${personenKnop(r, p)}</div>
             <ul class="ing-lijst">${ingredientenHtml(r, factor) || '<li class="zacht">Nog geen ingrediënten.</li>'}</ul>
+            ${voedingHtml(r)}
           </section>
           <section class="bereiding">
             <h2>Bereiding</h2>
@@ -803,6 +823,7 @@ function schermNieuw() {
           titel: r.titel, personen: r.personen, tijd: r.tijd, categorie: soort, tags: [],
           bron: { naam: '', url: '' }, beschrijving: r.beschrijving,
           ingredienten: r.ingredienten.map(leesRegel).filter(Boolean), stappen: r.stappen, notities: [],
+          ...(r.voeding ? { voeding: r.voeding } : {}),
         },
         nieuweFoto: res.foto,
         fotoBron: res.bron,
@@ -846,6 +867,7 @@ function schermNieuw() {
           tags: (i.tags || []).map((t) => t.toLowerCase()), bron: i.bron, beschrijving: i.beschrijving,
           ingredienten: (i.ingredienten || []).map(leesRegel).filter(Boolean),
           stappen: i.stappen || [], foto: res.foto || '', notities: [],
+          ...(i.voeding ? { voeding: i.voeding } : {}),
         },
         opruimen: [res.pad, ...(res.foto ? [res.foto] : [])],
         melding: !vanSite && cat ? `De soort (${cat}) is geraden; je kunt hem hieronder wijzigen.` : '',
@@ -859,6 +881,21 @@ function schermNieuw() {
 }
 
 // ---------- bewerken ----------
+// voedingswaarde uit het bewerkscherm; bij een wijziging geldt de bron niet meer
+function leesVoeding(f, oud) {
+  const v = { ...(oud || {}) };
+  let anders = false;
+  for (const [k] of VOEDING) {
+    const tekst = f[`v-${k}`].value.trim().replace(',', '.');
+    const n = tekst === '' ? null : Math.max(0, +tekst);
+    if ((oud?.[k] ?? null) !== n) anders = true;
+    if (n == null || Number.isNaN(n)) delete v[k]; else v[k] = n;
+  }
+  if (!VOEDING.some(([k]) => v[k] != null)) return undefined;
+  if (anders) delete v.bron;
+  return v;
+}
+
 function schermBewerk(id) {
   const nieuw = id === 'nieuw';
   const bestaand = nieuw ? null : data.recept(id);
@@ -903,6 +940,11 @@ function schermBewerk(id) {
             <label>Webadres bron <input name="bronurl" type="url" value="${esc(r.bron?.url || '')}" placeholder="https://…" autocapitalize="off"></label>
           </div>
           <label>Korte omschrijving <textarea name="beschrijving" rows="2">${esc(r.beschrijving || '')}</textarea></label>
+          <fieldset class="voeding-velden">
+            <legend>Voedingswaarde per ${esc(voedingPer(r))} <small>(mag leeg blijven)</small></legend>
+            ${VOEDING.map(([k, naam, eenheid]) => `<label>${k === 'kcal' ? 'Calorieën (kcal)' : `${naam[0].toUpperCase() + naam.slice(1)} (${eenheid})`}
+              <input name="v-${k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(r.voeding?.[k] ?? '')}"></label>`).join('')}
+          </fieldset>
         </div>
       </div>
       <div class="rij2 tekstvakken">
@@ -997,6 +1039,7 @@ function schermBewerk(id) {
       tags: [...new Set(f.tags.value.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean))],
       bron: { naam: f.bronnaam.value.trim(), url: f.bronurl.value.trim() },
       beschrijving: f.beschrijving.value.trim(),
+      voeding: leesVoeding(f, r.voeding),
       ingredienten: leesRegels(f.ingredienten.value),
       stappen: f.stappen.value.split(/\n+/).map((s) => s.trim()).filter(Boolean),
       door: r.door || instellingen().naam,

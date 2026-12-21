@@ -227,6 +227,7 @@ export async function herkenRecept(bestanden, voortgang = () => {}) {
       beschrijving: netteZin(bijschrift.join(' ')).slice(0, 300),
       ingredienten: d.ingredienten,
       stappen: d.stappen,
+      voeding: d.voeding,
     },
     foto,
     bron,

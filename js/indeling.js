@@ -16,9 +16,30 @@ function lijktIngredient(r) {
   return !!(i && (i.hoeveelheid !== null || i.eenheid));
 }
 
+// Voedingswaarde uit tijdschrifttekst, bijv. "BEVAT p.p. 485 kcal • 20 g eiwit • 16 g vet • 55 g koolhydraten"
+// of "voedingswaarde per persoon 415 kcal, vet 29 g, koolhydraten 20 g, eiwit 18 g".
+const VOEDINGSREGEL = /\d\s*kcal|kcal\s*\d|\d\s*g\s*(eiwit|vet|koolhydr)|(eiwit|vet|koolhydraten)\s*\d+[.,]?\d*\s*g/i;
+export function leesVoeding(tekst) {
+  const t = tekst.replace(/\s+/g, ' ');
+  const i = t.search(/\d\s*kcal/i);
+  if (i < 0) return null;
+  const stuk = t.slice(Math.max(0, i - 40), i + 220);
+  const getal = (x) => +x.replace(',', '.');
+  const kcal = stuk.match(/(\d{2,4})\s*kcal/i);
+  const v = { kcal: kcal ? +kcal[1] : null };
+  for (const [k, woord] of [['eiwit', 'eiwit'], ['koolhydraten', 'koolhydra\\w*'], ['vet', 'vet']]) {
+    const m = stuk.match(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*g\\s*${woord}`, 'i')) || stuk.match(new RegExp(`${woord}\\s*:?\\s*(\\d+(?:[.,]\\d+)?)\\s*g`, 'i'));
+    if (m) v[k] = getal(m[1]);
+  }
+  if (!v.kcal) return null;
+  v.bron = 'recept';
+  if (/p\.?\s?st\.?|per stuk/i.test(stuk)) v.per = 'stuk';
+  return v;
+}
+
 export function deelIn(tekst) {
   const regels = tekst.split(/\r?\n/).map((r) => r.replace(/^[•·▪◦*-]\s*/, '').trim()).filter((r) => r && !RUIS.test(r));
-  const uit = { titel: '', personen: null, tijd: null, ingredienten: [], stappen: [] };
+  const uit = { titel: '', personen: null, tijd: null, ingredienten: [], stappen: [], voeding: leesVoeding(tekst) };
   if (!regels.length) return uit;
 
   let modus = null; // 'ing' | 'ber' | null
@@ -31,6 +52,7 @@ export function deelIn(tekst) {
     if (p && meta && !uit.personen) uit.personen = +p[1];
     if (t && meta && !uit.tijd) uit.tijd = (+(t[1] || 0)) * 60 + +t[2];
     if (meta && (p || t) && r.length < 32) continue;
+    if (VOEDINGSREGEL.test(r) || /^(bevat|voedingswaarde)/i.test(r)) continue;
     if (KOP_ING.test(r)) { modus = 'ing'; continue; }
     if (KOP_BER.test(r)) { modus = 'ber'; continue; }
     if (!uit.titel && !modus && !lijktIngredient(r) && r.length < 80) { uit.titel = r; continue; }

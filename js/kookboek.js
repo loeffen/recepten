@@ -30,7 +30,7 @@ export async function maakKookboek(recepten, { titel, ondertitel, fotos, notitie
       <header>
         <span class="ab-nr">${nummer.get(r.id)}</span>
         <h2>${esc(r.titel)}</h2>
-        <p class="ab-meta">${[r.categorie, r.personen ? `${r.personen} personen` : '', r.tijd ? `${r.tijd} min` : '', r.bron?.naam].filter(Boolean).map(esc).join(' · ')}</p>
+        <p class="ab-meta">${[r.categorie, r.personen ? `${r.personen} personen` : '', r.tijd ? `${r.tijd} min` : '', r.voeding?.kcal ? `${Math.round(r.voeding.kcal)} kcal per ${r.voeding.per || 'persoon'}` : '', r.bron?.naam].filter(Boolean).map(esc).join(' · ')}</p>
       </header>
       ${fotoUrls.get(r.id) ? `<img class="ab-foto" src="${fotoUrls.get(r.id)}" alt="">` : ''}
       ${r.beschrijving ? `<p class="ab-beschrijving">${esc(r.beschrijving)}</p>` : ''}

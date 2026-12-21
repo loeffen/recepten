@@ -37,9 +37,11 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
   "bron": {"naam": "", "url": ""}, "beschrijving": "", "foto": "fotos/<id>-xxxx.jpg",
   "ingredienten": [{"kop": "Voor de saus"}, {"hoeveelheid": 200, "tot": null, "eenheid": "g", "naam": "bloem"}],
   "stappen": ["…", "Kopje:"], "notities": [{"tekst": "", "door": "", "datum": "ISO"}],
+  "voeding": {"kcal": 485, "eiwit": 20, "koolhydraten": 55, "vet": 16, "bron": "recept", "per": "persoon"},
   "favoriet": true, "gekookt": ["JJJJ-MM-DD"],
   "door": "", "aangemaakt": "ISO", "gewijzigd": "ISO" }
 ```
+`voeding` is optioneel (per persoon, tenzij `per` iets anders zegt, bijv. "stuk" of "kop (250 ml)"); `bron` is `recept`, `verpakking`, `geschat` (uit de ingrediënten) of `deels`, en valt weg zodra iemand de waarden in het bewerkscherm wijzigt. Foto- en webimport lezen de voedingswaarde mee (`leesVoeding()` in `indeling.js`, schema.org `nutrition` in `importeer.py`).
 `favoriet` en `gekookt` (datums, nieuwste eerst) zijn optioneel; wijzigen gaat via `data.wijzigKenmerk()` en laat `gewijzigd` staan.
 Categorieën: Voorgerecht, Hoofdgerecht, Bijgerecht, Soep, Salade, Nagerecht, Bakken, Ontbijt & lunch, Overig.
 
