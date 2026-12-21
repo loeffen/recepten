@@ -7,7 +7,8 @@ export const staat = {
   recepten: new Map(), // id -> { pad, sha, data }
   boom: null, // { commit, tree, map }
   boodschappen: { items: [] },
-  wachtrij: [], // boodschappen-wijzigingen die nog niet bij GitHub zijn
+  menu: { dagen: {} }, // weekmenu: { 'JJJJ-MM-DD': [receptId, …] }
+  wachtrij: [], // boodschappen- en menuwijzigingen die nog niet bij GitHub zijn
   bezig: false,
   fout: null,
   laatsteSync: null,
@@ -19,11 +20,14 @@ const meld = () => luisteraars.forEach((f) => f());
 
 const RECEPT = /^recepten\/(.+)\.json$/;
 const BOODSCHAPPEN = 'boodschappen.json';
+const MENU = 'menu.json';
+const isMenu = (op) => op.lijst === 'menu';
 
 export async function laadLokaal() {
   const boom = await db.lees('boom');
   staat.wachtrij = (await db.lees('wachtrij')) || [];
   staat.boodschappen = (await db.lees('boodschappen')) || { items: [] };
+  staat.menu = (await db.lees('menu')) || { dagen: {} };
   if (boom) {
     staat.boom = boom;
     for (const [pad, sha] of Object.entries(boom.map)) {
@@ -74,7 +78,15 @@ export async function synchroniseer() {
     } else if (!boom.map[BOODSCHAPPEN]) {
       staat.boodschappen = { items: [] };
     }
-    if (!staat.wachtrij.length) await db.bewaar('boodschappen', staat.boodschappen);
+    if (boom.map[MENU] && boom.map[MENU] !== staat.boom?.map?.[MENU]) {
+      staat.menu = await gh.blobJson(boom.map[MENU]);
+    } else if (!boom.map[MENU]) {
+      staat.menu = { dagen: {} };
+    }
+    if (!staat.wachtrij.length) {
+      await db.bewaar('boodschappen', staat.boodschappen);
+      await db.bewaar('menu', staat.menu);
+    }
     staat.boom = boom;
     await db.bewaar('boom', boom);
     staat.fout = null;
@@ -232,15 +244,50 @@ export function pasToe(lijst, op) {
   return lijst;
 }
 
+// ---------- weekmenu ----------
+// Zelfde aanpak als de boodschappenlijst: eerst lokaal, daarna gebundeld naar GitHub (menu.json).
+export function pasToeMenu(menu, op) {
+  const dagen = (menu.dagen ||= {});
+  const lijst = dagen[op.dag] || [];
+  if (op.soort === 'zet' && !lijst.includes(op.id)) dagen[op.dag] = [...lijst, op.id];
+  if (op.soort === 'weg') {
+    dagen[op.dag] = lijst.filter((x) => x !== op.id);
+    if (!dagen[op.dag].length) delete dagen[op.dag];
+  }
+  return menu;
+}
+// oude dagen (ouder dan twee weken) niet eeuwig bewaren
+function ruimMenuOp(menu) {
+  const grens = new Date(Date.now() - 14 * 864e5).toLocaleDateString('sv-SE');
+  for (const dag of Object.keys(menu.dagen || {})) if (dag < grens) delete menu.dagen[dag];
+  return menu;
+}
+export const menuVoor = (dag) => (staat.menu.dagen?.[dag] || []).filter((id) => staat.recepten.has(id) || !staat.boom);
+export function dagenVanaf(start = vandaag(), n = 7) {
+  const [j, m, d] = start.split('-').map(Number);
+  return Array.from({ length: n }, (_, i) => new Date(j, m - 1, d + i).toLocaleDateString('sv-SE'));
+}
+// eerstvolgende dag (vanaf vandaag) waarop dit recept op het menu staat
+export const opMenu = (id) => Object.keys(staat.menu.dagen || {}).filter((d) => d >= vandaag() && staat.menu.dagen[d].includes(id)).sort()[0] || '';
+
 let verzendTimer;
-export async function wijzigBoodschappen(op) {
-  pasToe(staat.boodschappen, op);
+async function inWachtrij(op) {
   staat.wachtrij.push(op);
   await db.bewaar('boodschappen', staat.boodschappen);
+  await db.bewaar('menu', staat.menu);
   await db.bewaar('wachtrij', staat.wachtrij);
   meld();
   clearTimeout(verzendTimer);
   verzendTimer = setTimeout(() => verstuurWachtrij().catch(() => {}), 1500);
+}
+export async function wijzigBoodschappen(op) {
+  pasToe(staat.boodschappen, op);
+  await inWachtrij(op);
+}
+export async function wijzigMenu(op) {
+  op = { ...op, lijst: 'menu' };
+  pasToeMenu(staat.menu, op);
+  await inWachtrij(op);
 }
 
 let verzenden = null;
@@ -249,17 +296,30 @@ export async function verstuurWachtrij() {
   if (!staat.wachtrij.length) return;
   verzenden = (async () => {
     const ops = [...staat.wachtrij];
-    let resultaat;
+    const bOps = ops.filter((o) => !isMenu(o));
+    const mOps = ops.filter(isMenu);
+    let resultaat, menu;
     try {
       await gh.schrijf(async (map) => {
-        const basis = map[BOODSCHAPPEN] ? await gh.blobJson(map[BOODSCHAPPEN]) : { items: [] };
-        resultaat = ops.reduce(pasToe, basis);
-        return [{ pad: BOODSCHAPPEN, inhoud: JSON.stringify(resultaat, null, 1) + '\n' }];
-      }, 'Boodschappenlijst bijgewerkt');
+        const uit = [];
+        if (bOps.length) {
+          const basis = map[BOODSCHAPPEN] ? await gh.blobJson(map[BOODSCHAPPEN]) : { items: [] };
+          resultaat = bOps.reduce(pasToe, basis);
+          uit.push({ pad: BOODSCHAPPEN, inhoud: JSON.stringify(resultaat, null, 1) + '\n' });
+        }
+        if (mOps.length) {
+          const basis = map[MENU] ? await gh.blobJson(map[MENU]) : { dagen: {} };
+          menu = ruimMenuOp(mOps.reduce(pasToeMenu, basis));
+          uit.push({ pad: MENU, inhoud: JSON.stringify(menu, null, 1) + '\n' });
+        }
+        return uit;
+      }, bOps.length && mOps.length ? 'Boodschappen en menu bijgewerkt' : mOps.length ? 'Menu bijgewerkt' : 'Boodschappenlijst bijgewerkt');
       staat.wachtrij = staat.wachtrij.slice(ops.length);
-      staat.boodschappen = staat.wachtrij.reduce(pasToe, structuredClone(resultaat));
+      if (resultaat) staat.boodschappen = staat.wachtrij.filter((o) => !isMenu(o)).reduce(pasToe, structuredClone(resultaat));
+      if (menu) staat.menu = staat.wachtrij.filter(isMenu).reduce(pasToeMenu, structuredClone(menu));
       await db.bewaar('wachtrij', staat.wachtrij);
       await db.bewaar('boodschappen', staat.boodschappen);
+      await db.bewaar('menu', staat.menu);
       staat.fout = null;
     } catch (e) {
       staat.fout = e.message;

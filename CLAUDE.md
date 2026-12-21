@@ -9,6 +9,7 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
   - `recepten/<id>.json`: één bestand per recept
   - `fotos/*.jpg`: verkleind tot max. 1600 px, JPEG 0,82
   - `boodschappen.json`: gedeelde boodschappenlijst
+  - `menu.json`: gedeeld weekmenu `{ "dagen": { "JJJJ-MM-DD": [receptId, …] } }` (dagen ouder dan 14 dagen worden opgeruimd)
   - `beginpagina/kok.jpg`: foto van Renée op de beginpagina (privé; te wijzigen via Meer)
   - `import/`: tijdelijke importresultaten (de app ruimt ze op)
   - `.github/workflows/importeer.yml` + `.github/scripts/importeer.py`: recept van een webadres ophalen (schema.org Recipe JSON-LD)
@@ -17,7 +18,7 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
 
 ## Code
 - `js/gh.js`: GitHub API. Lezen via `git/trees?recursive=1` + blobs op SHA (gecachet). Schrijven via de Git Data API (blobs → tree → commit → ref-update zonder force); bij een gelijktijdige commit (422) wordt de wijziging opnieuw opgebouwd. Recept + foto = één commit.
-- `js/data.js`: recepten en boodschappenlijst, cache in IndexedDB (`js/db.js`) voor offline lezen. Boodschappen-wijzigingen zijn operaties in een wachtrij die op de nieuwste versie opnieuw worden toegepast (werkt ook offline).
+- `js/data.js`: recepten en boodschappenlijst, cache in IndexedDB (`js/db.js`) voor offline lezen. Boodschappen- en menuwijzigingen zijn operaties in één wachtrij (menu-ops hebben `lijst: 'menu'`) die op de nieuwste versie opnieuw worden toegepast (werkt ook offline); beide bestanden gaan zo nodig in één commit.
 - `js/ingr.js`: ingrediëntregel ↔ `{hoeveelheid, tot, eenheid, naam}` of `{kop}`, omrekenen per persoon, Nederlandse eenheden.
 - `js/herken.js`: recept van foto's lezen in de app zelf met Tesseract.js (v7, Nederlands, pas geladen bij gebruik via jsDelivr). Twee rondes: hele pagina, daarna alleen de tekstkolom. Titel = grootste letters bovenin; tekst naast de kolom = beschrijving; de receptfoto is een foto zonder tekst of anders het tekstvrije deel van de pagina (automatisch uitgesneden). Gratis, geen AI-dienst, geen opdrachten (Shortcuts) meer.
 - `js/indeling.js`: herkende tekst indelen in titel, personen, tijd, ingrediënten en stappen. `raadSoort()` raadt de categorie uit titel/beschrijving/ingrediënten (bij foto en webadres als de site er geen geeft); de gebruiker kan hem in het bewerkscherm wijzigen.
@@ -27,7 +28,7 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
 - `js/timers.js`: kooktimers. Tijden in een stap ("20 minuten", "15-20 min", "een kwartier") worden tikbare knoppen (receptpagina en kookstand); de timers lopen door over schermen heen (balkje rechtsonder, bewaard in localStorage `recepten.timers`), piepen tot je ze wegtikt en houden het scherm aan (Wake Lock; de kookstand ook).
 - `js/tekeningen.js`: tekeningetje per categorie voor recepten zonder foto (zelfde stijl/klassen als `keuken.js`).
 - `js/kookboek.js`: afdrukversie (voorkant, inhoud, één recept per pagina) via `window.print()` + `@media print`.
-- `js/app.js`: schermen en hash-routes (`#/` beginpagina, `#/recepten` lijst, `#/r/<id>`, `#/r/<id>/koken`, `#/bewerk/<id|nieuw>`, `#/nieuw`, `#/boodschappen`, `#/meer`, `#/kookboek`, `#/instellen`).
+- `js/app.js`: schermen en hash-routes (`#/` beginpagina, `#/recepten` lijst, `#/menu` weekmenu + favorieten, `#/r/<id>`, `#/r/<id>/koken`, `#/bewerk/<id|nieuw>`, `#/nieuw`, `#/boodschappen`, `#/meer`, `#/kookboek`, `#/instellen`).
 - `sw.js`: netwerk eerst, bij geen verbinding de bewaarde kopie. **Bij nieuwe of hernoemde bestanden de lijst `BESTANDEN` bijwerken en `CACHE` ophogen.** Verhoog ook `VERSIE` in `js/app.js`.
 - De browser mag de verloopdatum van de sleutel niet uitlezen (header niet vrijgegeven via CORS); die vult de gebruiker in en de app waarschuwt 30 dagen van tevoren.
 
@@ -48,7 +49,7 @@ Categorieën: Voorgerecht, Hoofdgerecht, Bijgerecht, Soep, Salade, Nagerecht, Ba
 ## Werkwijze
 - Op deze Mac staat geen git; `gh` staat in `~/.local/bin/gh` (ingelogd als loeffen). Publiceren:
   - app: `python3 tools/publiceer.py . loeffen/recepten "bericht"` (vanuit deze map)
-  - gegevens-repo (alleen `.github/` en README; gegevens blijven staan): `python3 recepten/tools/publiceer.py recepten-data loeffen/recepten-data "bericht" --behoud recepten/,fotos/,beginpagina/,boodschappen.json,import/` (vanuit de werkmap). Het script stopt als er bestanden zouden verdwijnen; alleen met `--mag-weghalen` gaat het dan toch door.
+  - gegevens-repo (alleen `.github/` en README; gegevens blijven staan): `python3 recepten/tools/publiceer.py recepten-data loeffen/recepten-data "bericht" --behoud recepten/,fotos/,beginpagina/,boodschappen.json,menu.json,import/` (vanuit de werkmap). Het script stopt als er bestanden zouden verdwijnen; alleen met `--mag-weghalen` gaat het dan toch door.
 - Lokaal testen zonder echte sleutel: `.claude/launch.json` in de werkmap start `recepten-app` (poort 8080) en `nep-github` (`tools/nep_github.py`, poort 8787). Zet in de browserconsole `localStorage.setItem('recepten.instellingen', JSON.stringify({api:'http://127.0.0.1:8787'}))` en verbind met naam + sleutel `test-token`.
 - Test zelf (iPad liggend, iPhone-formaat, offline) voordat je zegt dat iets klaar is. Ruim mislukte proeven en testbestanden zelf op.
 - Doe zoveel mogelijk zelf; vraag Leon alleen wat echt niet anders kan (zoals een sleutel aanmaken) en loods hem dan stap voor stap.
