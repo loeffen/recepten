@@ -48,7 +48,7 @@ Categorieën: Voorgerecht, Hoofdgerecht, Bijgerecht, Soep, Salade, Nagerecht, Ba
 ## Werkwijze
 - Op deze Mac staat geen git; `gh` staat in `~/.local/bin/gh` (ingelogd als loeffen). Publiceren:
   - app: `python3 tools/publiceer.py . loeffen/recepten "bericht"` (vanuit deze map)
-  - gegevens-repo (alleen `.github/` en README; gegevens blijven staan): `python3 recepten/tools/publiceer.py recepten-data loeffen/recepten-data "bericht" --behoud recepten/,fotos/,boodschappen.json,import/` (vanuit de werkmap)
+  - gegevens-repo (alleen `.github/` en README; gegevens blijven staan): `python3 recepten/tools/publiceer.py recepten-data loeffen/recepten-data "bericht" --behoud recepten/,fotos/,beginpagina/,boodschappen.json,import/` (vanuit de werkmap). Het script stopt als er bestanden zouden verdwijnen; alleen met `--mag-weghalen` gaat het dan toch door.
 - Lokaal testen zonder echte sleutel: `.claude/launch.json` in de werkmap start `recepten-app` (poort 8080) en `nep-github` (`tools/nep_github.py`, poort 8787). Zet in de browserconsole `localStorage.setItem('recepten.instellingen', JSON.stringify({api:'http://127.0.0.1:8787'}))` en verbind met naam + sleutel `test-token`.
 - Test zelf (iPad liggend, iPhone-formaat, offline) voordat je zegt dat iets klaar is. Ruim mislukte proeven en testbestanden zelf op.
 - Doe zoveel mogelijk zelf; vraag Leon alleen wat echt niet anders kan (zoals een sleutel aanmaken) en loods hem dan stap voor stap.

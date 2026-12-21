@@ -5,6 +5,8 @@ Gebruik:  python3 tools/publiceer.py <map> <eigenaar/repo> "<commitbericht>" [--
 
 De repo-inhoud wordt gelijk gemaakt aan de map (bestanden die niet in de map staan verdwijnen),
 behalve paden die met --behoud beginnen (bijv. 'recepten/,fotos/' in de gegevens-repo).
+Veiligheid: zouden er bestanden verdwijnen, dan stopt het script en noemt ze. Geef --mag-weghalen
+mee als dat echt de bedoeling is (bijv. na het verwijderen of hernoemen van een bestand).
 Overgeslagen: .git, .DS_Store, __pycache__, node_modules.
 """
 import base64
@@ -46,6 +48,8 @@ def main():
         i = args.index('--behoud')
         behoud = [p for p in args[i + 1].split(',') if p]
         del args[i:i + 2]
+    mag_weghalen = '--mag-weghalen' in args
+    args = [a for a in args if a != '--mag-weghalen']
     map_, repo, bericht = args
     ref = api(f'/repos/{repo}/git/ref/heads/main', mag_falen=True)
     if ref is None:  # lege repo: eerst één bestand via de Contents API
@@ -67,6 +71,13 @@ def main():
         modus = '100755' if os.access(vol, os.X_OK) and pad.endswith(('.py', '.sh')) else '100644'
         tree.append({'path': pad, 'mode': modus, 'type': 'blob', 'sha': blob['sha']})
         print('  +', pad)
+    nieuw = {t['path'] for t in tree}
+    weg = [e['path'] for e in oude_boom['tree'] if e['type'] == 'blob' and e['path'] not in nieuw and e['path'] != '.gitkeep']
+    if weg and not mag_weghalen:
+        sys.exit('Gestopt: deze bestanden zouden uit de repo verdwijnen:\n  ' + '\n  '.join(weg)
+                 + '\nVoeg ze toe aan --behoud, of geef --mag-weghalen mee als dat de bedoeling is.')
+    for pad in weg:
+        print('  -', pad)
     nieuwe_boom = api(f'/repos/{repo}/git/trees', 'POST', {'tree': tree})
     if nieuwe_boom['sha'] == oude_boom['sha']:
         print('Geen wijzigingen.')
