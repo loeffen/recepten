@@ -141,7 +141,8 @@ export async function snijUit(canvas, u, max = 1600) {
   return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
 }
 
-// bestanden: File[]  →  { recept: {titel, personen, tijd, beschrijving, ingredienten[], stappen[]}, foto: Blob|null, bron: Blob|null }
+// bestanden: File[]  →  { recept: {titel, personen, tijd, beschrijving, ingredienten[], stappen[]}, foto: Blob|null, bron: Blob|null,
+//   meerFotos: Blob[] (overige foto's zonder tekst), bladzijden: Blob[] (de gelezen bladzijden zelf) }
 export async function herkenRecept(bestanden, voortgang = () => {}) {
   const w = await geefWerker(voortgang);
   const pagina = [];
@@ -219,6 +220,10 @@ export async function herkenRecept(bestanden, voortgang = () => {}) {
   const bronCanvas = (fotoPaginas[0] || tekstPaginas[0] || pagina[0])?.canvas;
   const bron = bronCanvas ? await snijUit(bronCanvas, { x: 0, y: 0, b: bronCanvas.width, h: bronCanvas.height }, 2400) : null;
 
+  const heel = (p) => snijUit(p.canvas, { x: 0, y: 0, b: p.canvas.width, h: p.canvas.height });
+  const meerFotos = await Promise.all(fotoPaginas.slice(1).map(heel));
+  const bladzijden = await Promise.all(tekstPaginas.map(heel));
+
   return {
     recept: {
       titel: d.titel || titel,
@@ -231,6 +236,8 @@ export async function herkenRecept(bestanden, voortgang = () => {}) {
     },
     foto,
     bron,
+    meerFotos,
+    bladzijden,
     gelezen: alleRegels.length,
   };
 }

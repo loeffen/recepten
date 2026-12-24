@@ -22,6 +22,7 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
 - `js/ingr.js`: ingrediëntregel ↔ `{hoeveelheid, tot, eenheid, naam}` of `{kop}`, omrekenen per persoon, Nederlandse eenheden.
 - `js/herken.js`: recept van foto's lezen in de app zelf met Tesseract.js (v7, Nederlands, pas geladen bij gebruik via jsDelivr). Twee rondes: hele pagina, daarna alleen de tekstkolom. Titel = grootste letters bovenin; tekst naast de kolom = beschrijving; de receptfoto is een foto zonder tekst of anders het tekstvrije deel van de pagina (automatisch uitgesneden). Gratis, geen AI-dienst, geen opdrachten (Shortcuts) meer.
 - `js/indeling.js`: herkende tekst indelen in titel, personen, tijd, ingrediënten en stappen. `raadSoort()` raadt de categorie uit titel/beschrijving/ingrediënten (bij foto en webadres als de site er geen geeft); de gebruiker kan hem in het bewerkscherm wijzigen.
+- `js/fotos.js`: meerdere foto's per recept. `foto` = hoofdfoto (kaarten, menu, kookboek), optioneel `fotos` = extra foto's op volgorde; altijd via `alleFotos(r)` lezen. Galerij om te vegen op de receptpagina, fotoscherm (schermvullend, tik = inzoomen). `bewaarRecept` krijgt de hele lijst mee (`opties.fotos`) en ruimt weggehaalde foto's op.
 - `js/bijsnijden.js`: venster om de receptfoto zelf bij te snijden (kader met hoeken).
 - `js/gebaren.js`: app-gevoel: terugvegen vanaf de linkerrand (alleen op het beginscherm; in Safari zelf doet de browser dat), omlaag trekken om te vernieuwen (lijst, boodschappen), en `tik()` voor een haptisch tikje via een verborgen `<input switch>` (iOS 18+, alleen direct na een aanraking). De lijst onthoudt de scrollpositie; nogmaals op de actieve tab tikken = naar boven.
 - `js/keuken.js`: SVG-tekening van een klassieke keuken (rek met gerei, plank met potten) voor de beginpagina; kleuren via CSS `.keuken`.
@@ -35,7 +36,7 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
 ## Receptformaat (`recepten/<id>.json`)
 ```json
 { "titel": "", "personen": 4, "tijd": 30, "categorie": "Hoofdgerecht", "tags": ["snel"],
-  "bron": {"naam": "", "url": ""}, "beschrijving": "", "foto": "fotos/<id>-xxxx.jpg",
+  "bron": {"naam": "", "url": ""}, "beschrijving": "", "foto": "fotos/<id>-xxxx.jpg", "fotos": ["fotos/<id>-yyyy1.jpg"],
   "ingredienten": [{"kop": "Voor de saus"}, {"hoeveelheid": 200, "tot": null, "eenheid": "g", "naam": "bloem"}],
   "stappen": ["…", "Kopje:"], "notities": [{"tekst": "", "door": "", "datum": "ISO"}],
   "voeding": {"kcal": 485, "eiwit": 20, "koolhydraten": 55, "vet": 16, "bron": "recept", "per": "persoon"},

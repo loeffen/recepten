@@ -2,6 +2,7 @@
 
 import * as gh from './gh.js';
 import * as db from './db.js';
+import { alleFotos } from './fotos.js';
 
 export const staat = {
   recepten: new Map(), // id -> { pad, sha, data }
@@ -142,15 +143,26 @@ export function maakId(titel) {
   return `${slug}-${willekeurig()}`;
 }
 
-// opties: { origineleSha, nieuweFoto (Blob), verwijderFoto, opruimen: [paden], forceer }
+// opties: { origineleSha, fotos: [{ pad } of { blob }, …] (volgorde; de eerste is de hoofdfoto), opruimen: [paden], forceer }
+// Zonder `fotos` blijven de foto's zoals ze zijn.
 export async function bewaarRecept(invoer, opties = {}) {
   const r = structuredClone(invoer);
   const nieuw = !r.id;
   if (nieuw) r.id = maakId(r.titel);
   const pad = `recepten/${r.id}.json`;
-  const oudeFoto = r.foto;
-  if (opties.nieuweFoto) r.foto = `fotos/${r.id}-${willekeurig()}.jpg`;
-  else if (opties.verwijderFoto) r.foto = '';
+  const oudeFotos = alleFotos(r);
+  const nieuweFotos = [];
+  if (opties.fotos) {
+    const paden = opties.fotos.map((f) => {
+      if (!f.blob) return f.pad;
+      const p = `fotos/${r.id}-${willekeurig()}${nieuweFotos.length}.jpg`;
+      nieuweFotos.push({ pad: p, inhoud: f.blob });
+      return p;
+    });
+    r.foto = paden[0] || '';
+    if (paden.length > 1) r.fotos = paden.slice(1); else delete r.fotos;
+  }
+  const blijft = new Set(alleFotos(r));
   const nu = new Date().toISOString();
   if (!opties.behoudGewijzigd || !r.gewijzigd) r.gewijzigd = nu;
   if (nieuw) r.aangemaakt = nu;
@@ -158,9 +170,9 @@ export async function bewaarRecept(invoer, opties = {}) {
   await gh.schrijf(async (map) => {
     if (!opties.forceer && opties.origineleSha && map[pad] && map[pad] !== opties.origineleSha) throw new gh.Conflict();
     const w = [{ pad, inhoud: JSON.stringify(opslag, null, 2) + '\n' }];
-    if (opties.nieuweFoto) w.push({ pad: r.foto, inhoud: opties.nieuweFoto });
-    if (oudeFoto && oudeFoto !== r.foto) w.push({ pad: oudeFoto, inhoud: null });
-    for (const p of opties.opruimen || []) if (p !== r.foto) w.push({ pad: p, inhoud: null });
+    w.push(...nieuweFotos);
+    const weg = new Set([...oudeFotos, ...(opties.opruimen || [])]);
+    for (const p of weg) if (!blijft.has(p)) w.push({ pad: p, inhoud: null });
     return w;
   }, opties.bericht || `${nieuw ? 'Nieuw recept' : 'Recept bijgewerkt'}: ${r.titel}`);
   await synchroniseer();
@@ -194,7 +206,7 @@ export const vandaag = () => new Date().toLocaleDateString('sv-SE'); // JJJJ-MM-
 export async function verwijderRecept(id) {
   const r = recept(id);
   const pad = `recepten/${id}.json`;
-  await gh.schrijf(async () => [{ pad, inhoud: null }, ...(r?.foto ? [{ pad: r.foto, inhoud: null }] : [])],
+  await gh.schrijf(async () => [{ pad, inhoud: null }, ...alleFotos(r).map((f) => ({ pad: f, inhoud: null }))],
     `Recept verwijderd: ${r?.titel || id}`);
   await synchroniseer();
 }

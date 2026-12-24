@@ -8,13 +8,14 @@ import { leesRegel, leesRegels, regelTekst, schaal, toonHoeveelheid, sleutelVan 
 import { herkenRecept } from './herken.js';
 import { raadSoort } from './indeling.js';
 import { bijsnijden } from './bijsnijden.js';
+import { alleFotos, galerijHtml, zetGalerijOp, openFotoscherm } from './fotos.js';
 import { maakKookboek } from './kookboek.js';
 import { terugVegen, trekVernieuw, tik } from './gebaren.js';
 import { KEUKEN_SVG } from './keuken.js';
 import { tekening } from './tekeningen.js';
 import { tijdenIn, tijdKnoppen, zetTimersOp, houdSchermAan, schermBlijftAan } from './timers.js';
 
-const VERSIE = '2.6.0';
+const VERSIE = '2.7.0';
 export const APPNAAM = 'Renée’s Kookboek';
 export const CATEGORIEEN = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Soep', 'Salade', 'Nagerecht', 'Bakken', 'Ontbijt & lunch', 'Overig'];
 
@@ -510,6 +511,7 @@ function personenKnop(r, p) {
 }
 
 function schermRecept(id) {
+  let fotoNr = 0; // welke foto in beeld is (blijft staan als de pagina opnieuw wordt getekend)
   const teken = () => {
     const r = data.recept(id);
     if (!r) {
@@ -538,7 +540,7 @@ function schermRecept(id) {
     inhoud.innerHTML = `
       <article class="recept">
         <header class="recept-held met-foto">
-          ${fotoBlok(r, 'held-foto')}
+          ${r.foto ? galerijHtml(alleFotos(r)) : fotoBlok(r, 'held-foto')}
           <div class="held-tekst">
             ${r.categorie ? `<p class="bovenschrift">${esc(r.categorie)}</p>` : ''}
             <h1>${esc(r.titel)}</h1>
@@ -587,6 +589,9 @@ function schermRecept(id) {
         </section>
       </article>`;
     laadFotos();
+    zetGalerijOp($('.galerij', inhoud), fotoNr, (n) => { fotoNr = n; });
+    // alle foto's alvast ophalen, dan zijn ze er ook zonder internet
+    for (const p of (r.fotos || [])) data.fotoUrl(p).catch(() => {});
   };
   teken();
   opruimen.push(data.opWijziging(() => { if (!document.activeElement?.matches('textarea')) teken(); }));
@@ -617,6 +622,8 @@ function schermRecept(id) {
   inhoud.onclick = async (e) => {
     const a = e.target.closest('[data-actie]')?.dataset.actie;
     const r = data.recept(id);
+    const groot = e.target.closest('[data-foto-nr]');
+    if (groot && r) { opruimen.push(openFotoscherm(alleFotos(r), +groot.dataset.fotoNr, data.fotoUrl)); return; }
     if (!a || !r) return;
     if (a === 'gekookt') return kenmerkActie(a);
     if (a === 'min' || a === 'plus') {
@@ -956,7 +963,7 @@ function schermNieuw() {
         <input type="file" accept="image/*" multiple hidden id="fotos-kiezen">
         <span class="tegel-icoon"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.6"/><path d="M8.5 6l1.4-2.2h4.2L15.5 6"/></svg></span>
         <span class="tegel-tekst"><b>Van een foto</b>
-          <small>Kookboek, tijdschrift of papiertje. Kies of maak één of meer foto’s; de app leest het recept zelf en zoekt de foto van het gerecht erbij.</small></span>
+          <small>Kookboek, tijdschrift of papiertje. Kies één of meer foto’s tegelijk, ook van het gerecht zelf. De app leest de tekst en zet de foto’s van het gerecht erbij.</small></span>
         <span class="tegel-pijl">›</span>
       </label>
       <form class="tegel" id="via-url">
@@ -1001,8 +1008,8 @@ function schermNieuw() {
           ingredienten: r.ingredienten.map(leesRegel).filter(Boolean), stappen: r.stappen, notities: [],
           ...(r.voeding ? { voeding: r.voeding } : {}),
         },
-        nieuweFoto: res.foto,
-        fotoBron: res.bron,
+        fotos: [...(res.foto ? [{ blob: res.foto, bron: res.bron }] : []), ...res.meerFotos.map((blob) => ({ blob }))],
+        bladzijden: res.bladzijden,
         opruimen: [],
         melding: r.ingredienten.length || r.stappen.length
           ? `Gelezen uit je foto. Kijk alles even na, vooral de hoeveelheden${soort ? `; de soort (${soort}) is geraden en kun je hieronder wijzigen` : ''}. Tik dan op Opslaan.`
@@ -1081,9 +1088,11 @@ function schermBewerk(id) {
   const r = structuredClone(bestaand || c?.recept || { titel: '', personen: 4, categorie: '', tags: [], bron: { naam: '', url: '' }, ingredienten: [], stappen: [], notities: [] });
   const origineleSha = nieuw ? null : data.receptSha(id);
   const opruimLijst = c?.opruimen || [];
-  let nieuweFoto = c?.nieuweFoto || null;
-  let fotoBron = c?.fotoBron || null; // volledige foto, om opnieuw bij te snijden
-  let verwijderFoto = false;
+  // foto's op volgorde (de eerste is de hoofdfoto): { pad } = staat al opgeslagen, { blob, bron } = nieuw
+  // (bron = de volledige foto, om opnieuw bij te snijden)
+  const fotos = c?.fotos || alleFotos(r).map((pad) => ({ pad }));
+  let bladzijden = c?.bladzijden || []; // gelezen bladzijden, op verzoek mee te bewaren
+  let gekozenFoto = 0;
   let opgeslagen = false;
   opruimen.push(() => { if (!opgeslagen && opruimLijst.length) data.ruimOp(opruimLijst).catch(() => {}); });
 
@@ -1093,12 +1102,9 @@ function schermBewerk(id) {
       ${c?.melding ? `<p class="banner">${esc(c.melding)}</p>` : ''}
       <div class="bewerk-boven">
         <div class="foto-kiezer">
-          <div class="foto ${r.foto ? '' : 'leeg'}">${r.foto ? `<img data-foto="${esc(r.foto)}" alt="">` : '<span>Geen foto</span>'}</div>
-          <div class="foto-knoppen">
-            <label class="knop">Andere foto<input type="file" accept="image/*" name="foto" hidden></label>
-            <button type="button" class="knop" data-actie="snij" ${r.foto || nieuweFoto ? '' : 'hidden'}>Bijsnijden</button>
-            <button type="button" class="knop licht" data-actie="geen-foto" ${r.foto || nieuweFoto ? '' : 'hidden'}>Weghalen</button>
-          </div>
+          <div id="foto-vak"></div>
+          <label class="knop hoofd foto-erbij"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Foto’s toevoegen<input type="file" accept="image/*" name="foto" multiple hidden></label>
+          <button type="button" class="knop" data-actie="bladzijden" hidden></button>
         </div>
         <div class="velden">
           <label>Titel <input name="titel" value="${esc(r.titel)}" required autocapitalize="sentences"></label>
@@ -1139,14 +1145,27 @@ function schermBewerk(id) {
         <button class="knop hoofd" type="submit">Opslaan</button>
       </div>
     </form>`;
-  laadFotos();
   const f = $('#bewerk');
-  if (nieuweFoto) {
-    const vak = $('.foto-kiezer .foto', f);
-    vak.classList.remove('leeg');
-    vak.innerHTML = `<img src="${URL.createObjectURL(nieuweFoto)}" alt="">`;
-    $('[data-actie=geen-foto]', f).hidden = false;
-  }
+  const fotoAdres = (x) => (x.url ||= URL.createObjectURL(x.blob));
+  opruimen.push(() => fotos.forEach((x) => { if (x.url) URL.revokeObjectURL(x.url); }));
+  const fotoImg = (x) => (x.blob ? `<img src="${fotoAdres(x)}" alt="">` : `<img data-foto="${esc(x.pad)}" alt="">`);
+  const tekenFotos = () => {
+    gekozenFoto = Math.max(0, Math.min(gekozenFoto, fotos.length - 1));
+    const x = fotos[gekozenFoto];
+    $('#foto-vak', f).innerHTML = x ? `
+      <div class="foto">${fotoImg(x)}${gekozenFoto === 0 && fotos.length > 1 ? '<span class="foto-label">Hoofdfoto</span>' : ''}</div>
+      ${fotos.length > 1 ? `<div class="foto-strook">${fotos.map((y, i) => `<button type="button" class="foto ${i === gekozenFoto ? 'aan' : ''}" data-kies-foto="${i}" aria-label="Foto ${i + 1}${i ? '' : ' (hoofdfoto)'}">${fotoImg(y)}</button>`).join('')}</div>` : ''}
+      <div class="foto-knoppen">
+        ${gekozenFoto > 0 ? '<button type="button" class="knop" data-actie="hoofdfoto">Maak hoofdfoto</button>' : ''}
+        <button type="button" class="knop" data-actie="snij">Bijsnijden</button>
+        <button type="button" class="knop licht" data-actie="geen-foto">Weghalen</button>
+      </div>` : '<div class="foto leeg"><span>Geen foto</span></div>';
+    const b = $('[data-actie=bladzijden]', f);
+    b.hidden = !bladzijden.length;
+    b.textContent = bladzijden.length === 1 ? 'Bewaar ook de gelezen bladzijde' : `Bewaar ook de ${bladzijden.length} gelezen bladzijden`;
+    laadFotos($('#foto-vak', f));
+  };
+  tekenFotos();
   const voorbeeld = () => {
     const regels = leesRegels(f.ingredienten.value);
     $('.voorbeeld', f).innerHTML = regels.length
@@ -1162,39 +1181,45 @@ function schermBewerk(id) {
   $$('textarea', f).forEach((t) => { groei(t); t.addEventListener('input', () => groei(t)); });
 
   f.foto.onchange = async () => {
-    const bestand = f.foto.files[0];
-    if (!bestand) return;
-    try {
-      nieuweFoto = await data.verklein(bestand);
-      fotoBron = nieuweFoto;
-      verwijderFoto = false;
-      $('[data-actie=snij]', f).hidden = false;
-      const vak = $('.foto-kiezer .foto', f);
-      vak.classList.remove('leeg');
-      vak.innerHTML = `<img src="${URL.createObjectURL(nieuweFoto)}" alt="">`;
-      $('[data-actie=geen-foto]', f).hidden = false;
-    } catch { meld('Deze foto kan niet worden gelezen', true); }
+    const bestanden = [...f.foto.files];
+    f.foto.value = ''; // zo kan dezelfde foto later nog eens gekozen worden
+    if (!bestanden.length) return;
+    const eerste = fotos.length;
+    let mislukt = 0;
+    for (const b of bestanden) {
+      try {
+        const blob = await data.verklein(b);
+        if (!blob) throw new Error('leeg');
+        fotos.push({ blob, bron: blob });
+      } catch { mislukt++; }
+    }
+    if (!f.isConnected) return;
+    if (fotos.length > eerste) gekozenFoto = eerste;
+    tekenFotos();
+    if (mislukt) meld(mislukt === 1 ? 'Eén foto kan niet worden gelezen' : `${mislukt} foto’s kunnen niet worden gelezen`, true);
   };
   f.onclick = async (e) => {
+    const kies = e.target.closest('[data-kies-foto]');
+    if (kies) { gekozenFoto = +kies.dataset.kiesFoto; tekenFotos(); return; }
     const a = e.target.closest('[data-actie]')?.dataset.actie;
     if (a === 'snij') {
-      const vak = $('.foto-kiezer .foto', f);
-      const bronUrl = fotoBron ? URL.createObjectURL(fotoBron) : vak.querySelector('img')?.src;
-      if (!bronUrl) return;
-      const uit = await bijsnijden(bronUrl);
-      if (uit) {
-        nieuweFoto = uit;
-        verwijderFoto = false;
-        vak.classList.remove('leeg');
-        vak.innerHTML = `<img src="${URL.createObjectURL(uit)}" alt="">`;
-      }
+      const x = fotos[gekozenFoto];
+      const bron = x.bron ? URL.createObjectURL(x.bron) : x.blob ? fotoAdres(x) : await data.fotoUrl(x.pad).catch(() => null);
+      if (!bron) { meld('Deze foto kan nu niet worden geladen', true); return; }
+      const uit = await bijsnijden(bron);
+      const nr = fotos.indexOf(x);
+      if (uit && nr >= 0) { fotos[nr] = { blob: uit, bron: x.bron }; tekenFotos(); }
     }
-    if (a === 'geen-foto') {
-      nieuweFoto = null; fotoBron = null; verwijderFoto = true;
-      $('[data-actie=snij]', f).hidden = true;
-      const vak = $('.foto-kiezer .foto', f);
-      vak.classList.add('leeg'); vak.innerHTML = '<span>Geen foto</span>';
-      e.target.hidden = true;
+    if (a === 'hoofdfoto') {
+      fotos.unshift(...fotos.splice(gekozenFoto, 1));
+      gekozenFoto = 0;
+      tekenFotos();
+    }
+    if (a === 'geen-foto') { fotos.splice(gekozenFoto, 1); tekenFotos(); }
+    if (a === 'bladzijden') {
+      fotos.push(...bladzijden.map((blob) => ({ blob, bron: blob })));
+      bladzijden = [];
+      tekenFotos();
     }
     if (a === 'verwijder') {
       if (!confirm(`"${bestaand.titel}" verwijderen? (Via de geschiedenis op GitHub is het later nog terug te halen.)`)) return;
@@ -1221,7 +1246,7 @@ function schermBewerk(id) {
       door: r.door || instellingen().naam,
     };
     const klaar = bezigKnop(e.submitter || $('button[type=submit]', f), 'Opslaan…');
-    const opslaan = (forceer) => data.bewaarRecept(nieuwR, { origineleSha, nieuweFoto, verwijderFoto, opruimen: opruimLijst, forceer });
+    const opslaan = (forceer) => data.bewaarRecept(nieuwR, { origineleSha, fotos, opruimen: opruimLijst, forceer });
     try {
       let nieuwId;
       try { nieuwId = await opslaan(false); }
