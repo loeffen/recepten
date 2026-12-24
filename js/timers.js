@@ -91,6 +91,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- timers ----------
+export const timersLopen = () => timers.length > 0;
 export function startTimer({ sec, label, titel = '' }) {
   maakGeluidKlaar();
   timers.push({ id: Math.random().toString(36).slice(2, 8), eind: Date.now() + sec * 1000, duur: sec, label, titel, gemeld: false });

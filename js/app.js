@@ -13,9 +13,9 @@ import { maakKookboek } from './kookboek.js';
 import { terugVegen, trekVernieuw, tik } from './gebaren.js';
 import { KEUKEN_SVG } from './keuken.js';
 import { tekening } from './tekeningen.js';
-import { tijdenIn, tijdKnoppen, zetTimersOp, houdSchermAan, schermBlijftAan } from './timers.js';
+import { tijdenIn, tijdKnoppen, zetTimersOp, houdSchermAan, schermBlijftAan, timersLopen } from './timers.js';
 
-const VERSIE = '2.7.0';
+const VERSIE = '2.7.1';
 export const APPNAAM = 'Renée’s Kookboek';
 export const CATEGORIEEN = ['Voorgerecht', 'Hoofdgerecht', 'Bijgerecht', 'Soep', 'Salade', 'Nagerecht', 'Bakken', 'Ontbijt & lunch', 'Overig'];
 
@@ -337,6 +337,7 @@ function schermStart() {
   teken();
   opruimen.push(data.opWijziging(teken));
   opruimen.push(trekVernieuw(async () => {
+    zoekNieuweVersie();
     try { await data.synchroniseer(); meld('Bijgewerkt'); } catch (err) { meld(err.message, true); }
   }));
 }
@@ -374,6 +375,7 @@ function schermLijst() {
     if (!e.target.closest('[data-actie=sync]')) return;
     const k = e.target.closest('button');
     k.classList.add('draait');
+    zoekNieuweVersie();
     try { await data.synchroniseer(); meld('Bijgewerkt'); } catch (err) { meld(err.message, true); }
     k.classList.remove('draait');
   };
@@ -393,6 +395,7 @@ function schermLijst() {
   teken();
   opruimen.push(data.opWijziging(teken));
   opruimen.push(trekVernieuw(async () => {
+    zoekNieuweVersie();
     try { await data.synchroniseer(); meld('Bijgewerkt'); } catch (err) { meld(err.message, true); }
   }));
   if (lijstY) requestAnimationFrame(() => window.scrollTo(0, lijstY));
@@ -853,6 +856,7 @@ function schermMenu() {
   teken();
   opruimen.push(data.opWijziging(teken));
   opruimen.push(trekVernieuw(async () => {
+    zoekNieuweVersie();
     try { await data.synchroniseer(); meld('Bijgewerkt'); } catch (err) { meld(err.message, true); }
   }));
 }
@@ -1008,8 +1012,10 @@ function schermNieuw() {
           ingredienten: r.ingredienten.map(leesRegel).filter(Boolean), stappen: r.stappen, notities: [],
           ...(r.voeding ? { voeding: r.voeding } : {}),
         },
-        fotos: [...(res.foto ? [{ blob: res.foto, bron: res.bron }] : []), ...res.meerFotos.map((blob) => ({ blob }))],
-        bladzijden: res.bladzijden,
+        // meer foto's gekozen = alles bewaren, ook de bladzijden met tekst; bij één foto is dat een keuze (knop)
+        fotos: [...(res.foto ? [{ blob: res.foto, bron: res.bron }] : []),
+          ...[...res.meerFotos, ...(bestanden.length > 1 ? res.bladzijden : [])].map((blob) => ({ blob, bron: blob }))],
+        bladzijden: bestanden.length > 1 ? [] : res.bladzijden,
         opruimen: [],
         melding: r.ingredienten.length || r.stappen.length
           ? `Gelezen uit je foto. Kijk alles even na, vooral de hoeveelheden${soort ? `; de soort (${soort}) is geraden en kun je hieronder wijzigen` : ''}. Tik dan op Opslaan.`
@@ -1315,6 +1321,7 @@ function schermBoodschappen() {
   // bij openen de nieuwste stand ophalen
   data.synchroniseer().catch(() => {});
   opruimen.push(trekVernieuw(async () => {
+    zoekNieuweVersie();
     try { await data.synchroniseer(); meld('Bijgewerkt'); } catch (err) { meld(err.message, true); }
   }));
 
@@ -1420,6 +1427,7 @@ function schermMeer() {
   inhoud.onclick = async (e) => {
     const a = e.target.closest('[data-actie]')?.dataset.actie;
     if (a === 'sync') {
+      zoekNieuweVersie();
       const klaar = bezigKnop(e.target, 'Bijwerken…');
       try { await data.synchroniseer(); meld('Bijgewerkt'); schermMeer(); } catch (err) { meld(err.message, true); klaar(); }
     }
@@ -1466,10 +1474,37 @@ function schermKookboek() {
   };
 }
 
+// ---------- nieuwe versie ----------
+// De app blijft op iPad/iPhone lang open staan. Daarom zelf kijken of er een nieuwe versie is en dan opnieuw laden,
+// maar alleen als er niets verloren kan gaan; anders bij het eerstvolgende gewone scherm.
+let nieuweVersie = '';
+async function zoekNieuweVersie() {
+  try {
+    const res = await fetch('sw.js', { cache: 'no-store' });
+    const v = res.ok && (await res.text()).match(/CACHE = 'kookboek-([\d.]+)'/)?.[1];
+    if (!v || v === VERSIE) return;
+    nieuweVersie = v;
+    laadNieuweVersie();
+  } catch { /* geen internet: later nog eens */ }
+}
+function laadNieuweVersie() {
+  if (!nieuweVersie) return false;
+  const vorige = JSON.parse(sessionStorage.getItem('bijgewerkt') || '{}');
+  if (vorige.v === nieuweVersie && Date.now() - vorige.t < 600e3) return false; // nooit blijven herladen
+  if (!['', 'recepten', 'menu', 'boodschappen', 'meer'].includes(route().naam)) return false;
+  if ($('dialog[open]') || timersLopen() || gh.isAanHetSchrijven()) return false;
+  if (document.activeElement?.matches('input, textarea, select')) return false;
+  if ($$('textarea, input:not([type=search])', inhoud).some((x) => x.value !== x.defaultValue)) return false;
+  sessionStorage.setItem('bijgewerkt', JSON.stringify({ v: nieuweVersie, t: Date.now() }));
+  location.reload();
+  return true;
+}
+
 // ---------- start ----------
 async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   window.addEventListener('hashchange', () => {
+    if (laadNieuweVersie()) return;
     if (document.body.dataset.scherm === 'recepten') lijstY = window.scrollY;
     const overgang = document.startViewTransition && !geveegd && document.visibilityState === 'visible' &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1494,12 +1529,19 @@ async function start() {
   await data.laadLokaal().catch(() => {});
   telBoodschappen();
   toon();
+  const bij = JSON.parse(sessionStorage.getItem('bijgewerkt') || '{}');
+  if (bij.v === VERSIE && !bij.gemeld) {
+    sessionStorage.setItem('bijgewerkt', JSON.stringify({ ...bij, gemeld: true }));
+    meld(`De app is bijgewerkt (versie ${VERSIE})`);
+  }
+  zoekNieuweVersie();
   if (isIngesteld()) {
     data.synchroniseer().catch((e) => { if (e.status === 401) meld('De sleutel werkt niet meer. Vul een nieuwe in via Meer → Sleutel vervangen.', true); });
     let laatst = Date.now();
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && Date.now() - laatst > 30000 && isIngesteld()) {
         laatst = Date.now();
+        zoekNieuweVersie();
         data.synchroniseer().catch(() => {});
       }
     });

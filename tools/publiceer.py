@@ -12,10 +12,22 @@ Overgeslagen: .git, .DS_Store, __pycache__, node_modules.
 import base64
 import json
 import os
+import re
 import subprocess
 import sys
 
 GH = os.path.expanduser('~/.local/bin/gh') if os.path.exists(os.path.expanduser('~/.local/bin/gh')) else 'gh'
+def controleer_versie(map_):
+    """De app herlaadt zichzelf als het nummer in sw.js anders is; beide nummers moeten dus gelijk zijn."""
+    app, sw = os.path.join(map_, 'js/app.js'), os.path.join(map_, 'sw.js')
+    if not (os.path.exists(app) and os.path.exists(sw)):
+        return
+    v = re.search(r"VERSIE = '([^']+)'", open(app).read())[1]
+    c = re.search(r"CACHE = 'kookboek-([^']+)'", open(sw).read())[1]
+    if v != c:
+        sys.exit(f'Gestopt: VERSIE in js/app.js is {v}, maar CACHE in sw.js is kookboek-{c}. Maak ze gelijk.')
+
+
 OVERSLAAN = {'.git', '.DS_Store', '__pycache__', 'node_modules'}
 
 
@@ -51,6 +63,7 @@ def main():
     mag_weghalen = '--mag-weghalen' in args
     args = [a for a in args if a != '--mag-weghalen']
     map_, repo, bericht = args
+    controleer_versie(map_)
     ref = api(f'/repos/{repo}/git/ref/heads/main', mag_falen=True)
     if ref is None:  # lege repo: eerst één bestand via de Contents API
         api(f'/repos/{repo}/contents/.gitkeep', 'PUT', {'message': 'Start', 'content': ''})

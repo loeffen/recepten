@@ -30,7 +30,7 @@ Gebruik vooral op iPad Pro (liggend), ook op iPhone. Eén hoofdgebruiker (Leon),
 - `js/tekeningen.js`: tekeningetje per categorie voor recepten zonder foto (zelfde stijl/klassen als `keuken.js`).
 - `js/kookboek.js`: afdrukversie (voorkant, inhoud, één recept per pagina) via `window.print()` + `@media print`.
 - `js/app.js`: schermen en hash-routes (`#/` beginpagina, `#/recepten` lijst, `#/menu` weekmenu + favorieten, `#/r/<id>`, `#/r/<id>/koken`, `#/bewerk/<id|nieuw>`, `#/nieuw`, `#/boodschappen`, `#/meer`, `#/kookboek`, `#/instellen`).
-- `sw.js`: netwerk eerst, bij geen verbinding de bewaarde kopie. **Bij nieuwe of hernoemde bestanden de lijst `BESTANDEN` bijwerken en `CACHE` ophogen.** Verhoog ook `VERSIE` in `js/app.js`.
+- `sw.js`: netwerk eerst, bij geen verbinding de bewaarde kopie. **Bij nieuwe of hernoemde bestanden de lijst `BESTANDEN` bijwerken.** Bij elke publicatie: `VERSIE` in `js/app.js` én `CACHE` (`kookboek-<VERSIE>`) hetzelfde nieuwe nummer geven; publiceer.py controleert dat. De app vergelijkt die twee bij openen, terugkomen en vernieuwen, en laadt zichzelf opnieuw als er niets verloren kan gaan (`zoekNieuweVersie`).
 - De browser mag de verloopdatum van de sleutel niet uitlezen (header niet vrijgegeven via CORS); die vult de gebruiker in en de app waarschuwt 30 dagen van tevoren.
 
 ## Receptformaat (`recepten/<id>.json`)

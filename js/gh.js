@@ -88,7 +88,13 @@ export async function blobJson(sha) {
 
 // wijzigingen(map) geeft een lijst { pad, inhoud } terug; inhoud = string, Uint8Array/Blob, of null (verwijderen).
 // Wordt opnieuw aangeroepen bij een gelijktijdige wijziging.
-export async function schrijf(wijzigingen, bericht, pogingen = 4) {
+let schrijvend = 0;
+export const isAanHetSchrijven = () => schrijvend > 0;
+export async function schrijf(...args) {
+  schrijvend++;
+  try { return await schrijfNu(...args); } finally { schrijvend--; }
+}
+async function schrijfNu(wijzigingen, bericht, pogingen = 4) {
   const s = instellingen();
   for (let poging = 1; ; poging++) {
     const huidig = await boom();
